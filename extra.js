@@ -1,5 +1,5 @@
 // Extensions: second phone, confirmation, item photos, Ethiopian date picker, worker codes
-const ETH_MONTHS = ['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜን'];
+const ETH_MONTHS_EXT = ['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜን'];
 const EPOCH = 1723856, UNIX = 2440588;
 const ethToIso = (y, m, d) => new Date((EPOCH + 365 * y + Math.floor(y / 4) + 30 * m + d - 31 - UNIX) * 864e5).toISOString().slice(0, 10);
 function isoToEth(iso) {
@@ -11,7 +11,7 @@ function addEthPicker(input) {
   const [y, m, d] = isoToEth(input.value || new Date().toISOString().slice(0, 10));
   const opts = (list, sel) => list.map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
-  input.insertAdjacentHTML('afterend', `<div class="r eth"><select>${opts(range(1, 30), d)}</select><select>${opts(ETH_MONTHS.map((t, i) => [i + 1, t]), m)}</select><select>${opts(range(y - 1, y + 3), y)}</select></div>`);
+  input.insertAdjacentHTML('afterend', `<div class="r eth"><select>${opts(range(1, 30), d)}</select><select>${opts(ETH_MONTHS_EXT.map((t, i) => [i + 1, t]), m)}</select><select>${opts(range(y - 1, y + 3), y)}</select></div>`);
   const box = input.nextElementSibling, [sd, sm, sy] = box.children;
   box.onchange = (ev) => {
     ev.stopPropagation();
@@ -39,7 +39,7 @@ eventCardHTML = function (e) {
   const extra = (e.phone2 && isOwner() ? `<div class="muted">${esc(e.phone2)}</div>` : '') +
     (rented.length ? `<div class="muted">የተከራዩ፦ ${rented.map((r) => `${esc(r.item_name)} × ${r.quantity}`).join('፣ ')}</div>` : '') +
     (isOwner() && !e.confirmed ? '<div class="info">ገና ያልተረጋገጠ</div>' : '');
-  return baseCard(e).replace(/<\/div>\s*$/, extra + '</div>');
+  return baseCard(e).replace(/<\/article>\s*$/, extra + '</article>');
 };
 
 const baseRender = render;
@@ -51,16 +51,16 @@ render = function () {
   } else if (HAS_SB && tab === ownerSettingsTab() && isOwner()) {
     m.insertAdjacentHTML('afterbegin', '<div class="card"><button type="button" id="codeBtn">ለሰራተኛ ኮድ አውጣ</button><h2 id="codeOut"></h2></div>');
   }
-  m.querySelectorAll('[data-cal-day]').forEach((b) => b.insertAdjacentHTML('beforeend', `<small>${isoToEth(b.dataset.calDay)[2]}</small>`));
 };
 function ownerSettingsTab() { return [...document.querySelectorAll('#n [data-tab]')].pop()?.dataset.tab; }
 
+let _rentedLoading = false;
 async function loadRented() {
-  if (!HAS_SB || !navigator.onLine || !profile || isOwner() || profile.status !== 'approved') return;
-  try { db.rented = await sbFetch('/rest/v1/rpc/worker_rentals', { method: 'POST', body: '{}' }); await persist(); render(); } catch (err) { console.warn(err); }
+  if (_rentedLoading || !HAS_SB || !navigator.onLine || !profile || isOwner() || profile.status !== 'approved') return;
+  _rentedLoading = true;
+  try { db.rented = await sbFetch('/rest/v1/rpc/worker_rentals', { method: 'POST', body: '{}' }); await persist(); render(); } catch (err) { console.warn(err); } finally { _rentedLoading = false; }
 }
-setTimeout(loadRented, 2500);
-window.addEventListener('online', () => setTimeout(loadRented, 2500));
+window.addEventListener('online', () => { if (profile && !isOwner()) loadRented(); });
 
 document.addEventListener('click', async (ev) => {
   const id = ev.target.closest('button')?.id;

@@ -64,7 +64,7 @@ const I18N = {
     applyEvent: 'ወደ ዝግጅት ጨምር',
     sharePlan: 'ዲዛይኑን አጋራ (PNG)',
     designHint: 'ከራስህ እቃ ዝርዝር ብቻ የሚገኙ እቃዎችን በመጠቀም አቀማመጥ ይሰላል።',
-    navTeam: 'ቅንብር',
+    navTeam: 'ቡድን',
     navMore: 'ቅንብር',
     online: 'ኦንላይን',
     offline: 'ኦፍላይን',
@@ -373,6 +373,7 @@ let activePaymentsEventId = '';
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 let calSelected = new Date().toISOString().slice(0, 10);
+let calMode = localStorage.getItem('dasdecor_calmode') || 'eth';
 let syncing = false;
 
 // Ethiopian Calendar converter (Gregorian YYYY-MM-DD -> Ethiopian date string)
@@ -765,6 +766,7 @@ async function loadProfileAndData() {
   db.checklist = nextChk;
   db.timeLogs = logs || [];
   await persist();
+  if (typeof loadRented === 'function') loadRented();
 }
 
 // UI Helpers
@@ -952,30 +954,69 @@ function renderRentals() {
     }).join('') : `<div class="card muted">${tr('noRentals')}</div>`}`;
 }
 
+function _ethToIso(y, m, d) {
+  return new Date((1723856 + 365 * y + Math.floor(y / 4) + 30 * m + d - 31 - 2440588) * 864e5).toISOString().slice(0, 10);
+}
+function _isoToEthParts(iso) {
+  const j = Math.floor(Date.parse(iso) / 864e5) + 2440588;
+  const r = (j - 1723856) % 1461;
+  const n = (r % 365) + 365 * Math.floor(r / 1460);
+  return [4 * Math.floor((j - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460), Math.floor(n / 30) + 1, (n % 30) + 1];
+}
+function _ethDaysInMonth(y, m) {
+  return m === 13 ? (y % 4 === 3 ? 6 : 5) : 30;
+}
+let ethCalY = _isoToEthParts(calSelected)[0];
+let ethCalM = _isoToEthParts(calSelected)[1];
+
 function renderCalendar() {
-  const firstDay = new Date(calYear, calMonth, 1).getDay();
-  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
   const todayStr = new Date().toISOString().slice(0, 10);
   const counts = {};
   db.events.forEach((e) => { if (e.date) counts[e.date] = (counts[e.date] || 0) + 1; });
   const nowMs = Date.parse(todayStr);
   const next30 = db.events.filter((e) => { const ms = Date.parse(e.date); return ms >= nowMs && ms <= nowMs + 30 * 86400000; }).length;
   const dow = lang === 'en' ? DOW_EN : DOW_AM;
-  const mName = lang === 'en' ? MONTHS_EN[calMonth] : MONTHS_AM[calMonth];
+
+  let headerTitle = '';
   const cells = [];
-  for (let i = 0; i < firstDay; i++) cells.push(`<div class="cal-day empty"></div>`);
-  for (let d = 1; d <= daysInMonth; d++) {
-    const ds = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const c = counts[ds] || 0;
-    const cls = ['cal-day', ds === todayStr ? 'today' : '', ds === calSelected ? 'selected' : '', c ? 'booked' : ''].filter(Boolean).join(' ');
-    cells.push(`<button type="button" class="${cls}" data-cal-day="${ds}">${d}${c ? `<span class="cal-dot">${c}</span>` : ''}</button>`);
+
+  if (calMode === 'eth') {
+    const firstIso = _ethToIso(ethCalY, ethCalM, 1);
+    const firstDay = new Date(firstIso + 'T00:00:00Z').getUTCDay();
+    const totalDays = _ethDaysInMonth(ethCalY, ethCalM);
+    headerTitle = `${ETH_MONTHS[ethCalM - 1]} ${ethCalY}`;
+    for (let i = 0; i < firstDay; i++) cells.push(`<div class="cal-day empty"></div>`);
+    for (let d = 1; d <= totalDays; d++) {
+      const ds = _ethToIso(ethCalY, ethCalM, d);
+      const gd = Number(ds.slice(8, 10));
+      const c = counts[ds] || 0;
+      const cls = ['cal-day', ds === todayStr ? 'today' : '', ds === calSelected ? 'selected' : '', c ? 'booked' : ''].filter(Boolean).join(' ');
+      cells.push(`<button type="button" class="${cls}" data-cal-day="${ds}">${d}<span class="cal-sub">${gd}</span>${c ? `<span class="cal-dot">${c}</span>` : ''}</button>`);
+    }
+  } else {
+    const firstDay = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    headerTitle = `${lang === 'en' ? MONTHS_EN[calMonth] : MONTHS_AM[calMonth]} ${calYear}`;
+    for (let i = 0; i < firstDay; i++) cells.push(`<div class="cal-day empty"></div>`);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const ed = _isoToEthParts(ds)[2];
+      const c = counts[ds] || 0;
+      const cls = ['cal-day', ds === todayStr ? 'today' : '', ds === calSelected ? 'selected' : '', c ? 'booked' : ''].filter(Boolean).join(' ');
+      cells.push(`<button type="button" class="${cls}" data-cal-day="${ds}">${d}<span class="cal-sub">${ed}</span>${c ? `<span class="cal-dot">${c}</span>` : ''}</button>`);
+    }
   }
+
   const dayEvents = db.events.filter((e) => e.date === calSelected).sort((a, b) => a.start.localeCompare(b.start));
   return `
     <div class="card">
+      <div class="seg">
+        <button type="button" class="s" data-cal-mode="eth" aria-pressed="${calMode === 'eth'}">የኢትዮጵያ</button>
+        <button type="button" class="s" data-cal-mode="greg" aria-pressed="${calMode === 'greg'}">Gregorian</button>
+      </div>
       <div class="cal-hdr">
         <button type="button" class="s" data-cal-prev>◀</button>
-        <strong>${mName} ${calYear}</strong>
+        <strong>${headerTitle}</strong>
         <button type="button" class="s" data-cal-today>${tr('today')}</button>
         <button type="button" class="s" data-cal-next>▶</button>
       </div>
@@ -1463,9 +1504,18 @@ document.addEventListener('click', async (ev) => {
   else if (d.suspend) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.suspend}`, { method: 'PATCH', body: JSON.stringify({ status: 'suspended' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
   else if (d.tab) { tab = d.tab; activeChecklistEventId = ''; activePaymentsEventId = ''; editingItemId = ''; pendingPhoto = ''; render(); }
   else if (d.rentMode) { rentMode = d.rentMode; render(); }
-  else if (d.calPrev !== undefined) { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } render(); }
-  else if (d.calNext !== undefined) { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } render(); }
-  else if (d.calToday !== undefined) { const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth(); calSelected = now.toISOString().slice(0, 10); render(); }
+  else if (d.calMode) { calMode = d.calMode; localStorage.setItem('dasdecor_calmode', calMode); const [ey, em] = _isoToEthParts(calSelected); ethCalY = ey; ethCalM = em; render(); }
+  else if (d.calPrev !== undefined) {
+    if (calMode === 'eth') { ethCalM--; if (ethCalM < 1) { ethCalM = 13; ethCalY--; } }
+    else { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } }
+    render();
+  }
+  else if (d.calNext !== undefined) {
+    if (calMode === 'eth') { ethCalM++; if (ethCalM > 13) { ethCalM = 1; ethCalY++; } }
+    else { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } }
+    render();
+  }
+  else if (d.calToday !== undefined) { const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth(); calSelected = now.toISOString().slice(0, 10); [ethCalY, ethCalM] = _isoToEthParts(calSelected); render(); }
   else if (d.calDay) { calSelected = d.calDay; render(); }
   else if (d.chk) { activeChecklistEventId = d.chk; activePaymentsEventId = ''; render(); }
   else if ('chkBack' in d) { activeChecklistEventId = ''; render(); }
