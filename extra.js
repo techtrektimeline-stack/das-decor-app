@@ -54,8 +54,7 @@ render = function () {
   const m = $('#m');
   if (HAS_SB && auth?.access_token && (!profile || profile.status !== 'approved')) {
     m.insertAdjacentHTML('beforeend', '<div class="card"><label>ባለቤቱ የሰጠህ ባለ 6 አሃዝ ኮድ</label><input id="wcode" inputmode="numeric" maxlength="6"><button type="button" id="redeemBtn">ግባ</button></div>');
-  } else if (HAS_SB && tab === ownerSettingsTab() && isOwner()) {
-    m.insertAdjacentHTML('afterbegin', '<div class="card"><button type="button" id="codeBtn">ለሰራተኛ ኮድ አውጣ</button><h2 id="codeOut"></h2></div>');
+
   }
 };
 function ownerSettingsTab() { return [...document.querySelectorAll('#n [data-tab]')].pop()?.dataset.tab; }

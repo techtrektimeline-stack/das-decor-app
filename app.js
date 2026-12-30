@@ -1315,14 +1315,37 @@ function renderTeam() {
 }
 
 function renderMore() {
+  const pendingCount = (db.pendingSync || []).length;
   return `
     <div class="card">
-      <h2>${tr('zonesTitle')}</h2>
+      <h2>1. ${lang === 'en' ? 'Account & Language' : 'አካውንት እና ቋንቋ'}</h2>
+      ${profile ? `<p><span class="badge">${profile.role === 'owner' ? tr('ownerRole') : tr('workerRole')}</span> ${esc(profile.name || profile.email || '')}</p>` : `<p class="badge gold">Local Mode</p>`}
+      <div class="r">
+        <button type="button" class="s" data-lang-toggle>${lang === 'am' ? 'Switch to English' : 'ወደ አማርኛ ቀይር'}</button>
+        <button type="button" class="s" data-sync-now>${lang === 'en' ? 'Sync Now' : 'አሁን አመሳስል'}${pendingCount ? ` (${pendingCount})` : ''}</button>
+      </div>
+      ${HAS_SB && auth?.access_token ? `<button type="button" class="d" style="margin-top:6px" id="logoutBtn">${tr('logout')}</button>` : ''}
+    </div>
+
+    ${isOwner() ? `
+    <div class="card">
+      <h2>2. ${lang === 'en' ? 'Team & Worker Code' : 'ቡድን እና የሰራተኛ ኮድ'}</h2>
+      ${HAS_SB ? `
+        <button type="button" id="codeBtn">${lang === 'en' ? 'Generate 6-digit worker code' : 'ለሰራተኛ ኮድ አውጣ'}</button>
+        <h3 id="codeOut" style="color:var(--g);text-align:center;margin:6px 0"></h3>
+        <button type="button" class="s" data-tab="team">${lang === 'en' ? 'Manage team members' : 'የቡድን አባላትን አስተዳድር'}</button>
+      ` : `<p class="muted">${lang === 'en' ? 'Available when connected to Supabase.' : 'ከSupabase ጋር ሲገናኝ ይሰራል።'}</p>`}
+    </div>` : ''}
+
+    <div class="card">
+      <h2>3. ${tr('zonesTitle')}</h2>
       ${db.zones.map((z) => `<div class="r" style="margin-bottom:4px"><span>${esc(z.name)} — <strong>${fmt(z.price)} ${tr('birr')}</strong></span><button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-zone="${esc(z.id)}">×</button></div>`).join('')}
       <form id="zoneF" class="r" style="margin-top:8px">${field('zname', tr('zoneName'), 'text', '')}${field('zprice', tr('zonePrice'), 'number', '', 'required min="0"')}<button type="submit" style="flex:0 0 auto;width:auto">${tr('addZone')}</button></form>
     </div>
+
     <div class="card">
-      <h2>${tr('backup')}</h2>
+      <h2>4. ${tr('backup')}</h2>
+      <p class="muted">${lang === 'en' ? 'Items' : 'እቃዎች'}: <strong>${db.items.length}</strong> · ${lang === 'en' ? 'Events' : 'ዝግጅቶች'}: <strong>${db.events.length}</strong> · ${lang === 'en' ? 'Payments' : 'ክፍያዎች'}: <strong>${(db.payments || []).length}</strong></p>
       <button type="button" data-export>${tr('exportBtn')}</button>
       <label>${tr('importHint')}</label>
       <input type="file" id="imp" accept=".json">
@@ -1520,7 +1543,8 @@ document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset;
 
-  if (b.id === 'langBtn') { lang = lang === 'am' ? 'en' : 'am'; localStorage.setItem(LANG_KEY, lang); render(); }
+  if (b.id === 'langBtn' || 'langToggle' in d) { lang = lang === 'am' ? 'en' : 'am'; localStorage.setItem(LANG_KEY, lang); render(); }
+  else if ('syncNow' in d) { if (!navigator.onLine) return toast(tr('offline')); await flushSyncQueue(); try { await loadProfileAndData(); toast(tr('syncNow')); } catch (e) { console.warn(e); } render(); }
   else if (b.id === 'syncBtn') {
     if (!navigator.onLine) return toast(tr('offline'));
     await flushSyncQueue(); try { await loadProfileAndData(); toast(tr('syncNow')); } catch (e) { console.warn(e); } render();
