@@ -367,6 +367,9 @@ let teamProfiles = [];
 let tab = 'events';
 let rentMode = 'in';
 let editingItemId = '';
+let editingPayId = '';
+let editingRentInId = '';
+let editingRentOutId = '';
 let pendingPhoto = '';
 let activeChecklistEventId = '';
 let activePaymentsEventId = '';
@@ -849,11 +852,12 @@ function renderEvents() {
 
 function renderPayments(evId) {
   const e = db.events.find((x) => x.id === evId);
-  if (!e) { activePaymentsEventId = ''; return renderEvents(); }
+  if (!e) { activePaymentsEventId = ''; editingPayId = ''; return renderEvents(); }
   const tot = calcTotal(e);
   const paid = calcPaid(evId);
   const bal = Math.max(0, tot - paid);
   const list = (db.payments || []).filter((p) => p.event_id === evId).sort((a, b) => (b.paid_date || '').localeCompare(a.paid_date || ''));
+  const editP = editingPayId ? list.find((p) => p.id === editingPayId) : null;
   return `
     <div class="card">
       <div class="r" style="justify-content:space-between">
@@ -865,26 +869,32 @@ function renderPayments(evId) {
         <div>${tr('paid')}: <strong>${fmt(paid)} ${tr('birr')}</strong></div>
         <div class="big" style="color:${bal > 0 ? '#a3231b' : '#134a2c'}">${tr('balance')}: ${fmt(bal)} ${tr('birr')}</div>
       </div>
-      <form id="payF" data-ev="${esc(evId)}">
+      <form id="payF" data-ev="${esc(evId)}" data-id="${esc(editP?.id || '')}">
         <div class="r">
-          <div><label>${tr('amount')}</label>${field('amount', '0', 'number', '', 'required min="1" step="0.01"')}</div>
-          <div><label>${tr('date')}</label>${field('paid_date', '', 'date', new Date().toISOString().slice(0, 10))}</div>
+          <div><label>${tr('amount')}</label>${field('amount', '0', 'number', editP ? editP.amount : '', 'required min="1" step="0.01"')}</div>
+          <div><label>${tr('date')}</label>${field('paid_date', '', 'date', editP?.paid_date || new Date().toISOString().slice(0, 10))}</div>
         </div>
-        <label>${tr('payNote')}</label>${field('note', tr('payNote'), 'text', '', '')}
-        <button type="submit">${tr('addPayment')}</button>
+        <label>${tr('payNote')}</label>${field('note', tr('payNote'), 'text', editP?.note || '', '')}
+        <button type="submit">${editP ? tr('edit') + ' ✓' : tr('addPayment')}</button>
+        ${editP ? `<button type="button" class="s" data-cancel-pay>${tr('cancel')}</button>` : ''}
       </form>
     </div>
     ${list.length ? list.map((p) => `
       <div class="card r" style="justify-content:space-between">
         <div><strong>${fmt(p.amount)} ${tr('birr')}</strong> <span class="muted">${esc(p.paid_date)}</span>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ''}</div>
-        <button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-pay="${esc(p.id)}">×</button>
+        <div class="r" style="flex:0 0 auto">
+          <button type="button" class="s" style="width:auto;padding:6px 10px" data-edit-pay="${esc(p.id)}">${tr('edit')}</button>
+          <button type="button" class="d" style="width:auto;padding:6px 10px" data-del-pay="${esc(p.id)}">×</button>
+        </div>
       </div>`).join('') : `<div class="card muted">${tr('noPayments')}</div>`}
   `;
 }
 
 function renderRentals() {
-  const evOpts = db.events.map((e) => `<option value="${esc(e.id)}">${esc(e.client)} (${esc(e.date)})</option>`).join('');
-  const itOpts = db.items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)} (${i.stock})</option>`).join('');
+  const editIn = editingRentInId ? (db.rentalsIn || []).find((r) => r.id === editingRentInId) : null;
+  const editOut = editingRentOutId ? (db.rentalsOut || []).find((r) => r.id === editingRentOutId) : null;
+  const evOpts = db.events.map((e) => `<option value="${esc(e.id)}" ${editIn?.event_id === e.id ? 'selected' : ''}>${esc(e.client)} (${esc(e.date)})</option>`).join('');
+  const itOpts = db.items.map((i) => `<option value="${esc(i.id)}" ${editOut?.item_id === i.id ? 'selected' : ''}>${esc(i.name)} (${i.stock})</option>`).join('');
   const seg = `
     <div class="seg">
       <button type="button" class="s" data-rent-mode="in" aria-pressed="${rentMode === 'in'}">${tr('rentIn')}</button>
@@ -894,19 +904,20 @@ function renderRentals() {
   if (rentMode === 'in') {
     return `${seg}
       <div class="card">
-        <h2>${tr('addRentIn')}</h2>
-        <form id="rentInF">
+        <h2>${editIn ? tr('edit') : tr('addRentIn')}</h2>
+        <form id="rentInF" data-id="${esc(editIn?.id || '')}">
           <label>${tr('selectEvent')}</label><select name="event_id" required>${evOpts}</select>
           <div class="r">
-            <div><label>${tr('itemName')}</label>${field('item_name', tr('itemName'), 'text', '')}</div>
-            <div><label>${tr('qty')}</label>${field('quantity', '1', 'number', '1', 'required min="1"')}</div>
+            <div><label>${tr('itemName')}</label>${field('item_name', tr('itemName'), 'text', editIn?.item_name || '')}</div>
+            <div><label>${tr('qty')}</label>${field('quantity', '1', 'number', editIn ? editIn.quantity : '1', 'required min="1"')}</div>
           </div>
           <div class="r">
-            <div><label>${tr('supplier')}</label>${field('supplier_name', tr('supplier'), 'text', '', '')}</div>
-            <div><label>${tr('supplierPhone')}</label>${field('supplier_phone', '09...', 'tel', '', '')}</div>
+            <div><label>${tr('supplier')}</label>${field('supplier_name', tr('supplier'), 'text', editIn?.supplier_name || '', '')}</div>
+            <div><label>${tr('supplierPhone')}</label>${field('supplier_phone', '09...', 'tel', editIn?.supplier_phone || '', '')}</div>
           </div>
-          <label>${tr('cost')}</label>${field('cost', '0', 'number', '', 'required min="0"')}
-          <button type="submit">${tr('addRentIn')}</button>
+          <label>${tr('cost')}</label>${field('cost', '0', 'number', editIn ? editIn.cost : '', 'required min="0"')}
+          <button type="submit">${editIn ? tr('edit') + ' ✓' : tr('addRentIn')}</button>
+          ${editIn ? `<button type="button" class="s" data-cancel-rin>${tr('cancel')}</button>` : ''}
         </form>
       </div>
       ${(db.rentalsIn || []).length ? db.rentalsIn.map((r) => {
@@ -916,29 +927,33 @@ function renderRentals() {
             <strong>${esc(r.item_name)} × ${r.quantity}</strong> · <span class="badge warn">${fmt(r.cost)} ${tr('birr')}</span>
             <div class="muted">${esc(ev?.client || '')} | ${esc(r.supplier_name || '')} ${esc(r.supplier_phone || '')}</div>
           </div>
-          <button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-rin="${esc(r.id)}">×</button>
+          <div class="r" style="flex:0 0 auto">
+            <button type="button" class="s" style="width:auto;padding:6px 10px" data-edit-rin="${esc(r.id)}">${tr('edit')}</button>
+            <button type="button" class="d" style="width:auto;padding:6px 10px" data-del-rin="${esc(r.id)}">×</button>
+          </div>
         </div>`;
       }).join('') : `<div class="card muted">${tr('noRentals')}</div>`}`;
   }
 
   return `${seg}
     <div class="card">
-      <h2>${tr('addRentOut')}</h2>
-      <form id="rentOutF">
+      <h2>${editOut ? tr('edit') : tr('addRentOut')}</h2>
+      <form id="rentOutF" data-id="${esc(editOut?.id || '')}">
         <label>${tr('selectItem')}</label><select name="item_id" required>${itOpts}</select>
         <div class="r">
-          <div><label>${tr('qty')}</label>${field('quantity', '1', 'number', '1', 'required min="1"')}</div>
-          <div><label>${tr('unitPrice')}</label>${field('price', '0', 'number', '', 'required min="0"')}</div>
+          <div><label>${tr('qty')}</label>${field('quantity', '1', 'number', editOut ? editOut.quantity : '1', 'required min="1"')}</div>
+          <div><label>${tr('unitPrice')}</label>${field('price', '0', 'number', editOut ? editOut.price : '', 'required min="0"')}</div>
         </div>
         <div class="r">
-          <div><label>${tr('renter')}</label>${field('renter_name', tr('renter'), 'text', '')}</div>
-          <div><label>${tr('renterPhone')}</label>${field('renter_phone', '09...', 'tel', '', '')}</div>
+          <div><label>${tr('renter')}</label>${field('renter_name', tr('renter'), 'text', editOut?.renter_name || '')}</div>
+          <div><label>${tr('renterPhone')}</label>${field('renter_phone', '09...', 'tel', editOut?.renter_phone || '', '')}</div>
         </div>
         <div class="r">
-          <div><label>${tr('start')}</label>${field('start_date', '', 'date', new Date().toISOString().slice(0, 10))}</div>
-          <div><label>${tr('end')}</label>${field('end_date', '', 'date', new Date().toISOString().slice(0, 10))}</div>
+          <div><label>${tr('start')}</label>${field('start_date', '', 'date', editOut?.start_date || new Date().toISOString().slice(0, 10))}</div>
+          <div><label>${tr('end')}</label>${field('end_date', '', 'date', editOut?.end_date || new Date().toISOString().slice(0, 10))}</div>
         </div>
-        <button type="submit">${tr('addRentOut')}</button>
+        <button type="submit">${editOut ? tr('edit') + ' ✓' : tr('addRentOut')}</button>
+        ${editOut ? `<button type="button" class="s" data-cancel-rout>${tr('cancel')}</button>` : ''}
       </form>
     </div>
     ${(db.rentalsOut || []).length ? db.rentalsOut.map((r) => {
@@ -949,7 +964,10 @@ function renderRentals() {
           <div class="muted">${esc(r.renter_name)} ${esc(r.renter_phone || '')} | ${esc(r.start_date)} → ${esc(r.end_date)}</div>
           <label class="chk-toggle" style="margin-top:4px"><input type="checkbox" data-rout-ret="${esc(r.id)}" ${r.returned ? 'checked' : ''}> ${tr('returnedFlag')}</label>
         </div>
-        <button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-rout="${esc(r.id)}">×</button>
+        <div class="r" style="flex:0 0 auto">
+          <button type="button" class="s" style="width:auto;padding:6px 10px" data-edit-rout="${esc(r.id)}">${tr('edit')}</button>
+          <button type="button" class="d" style="width:auto;padding:6px 10px" data-del-rout="${esc(r.id)}">×</button>
+        </div>
       </div>`;
     }).join('') : `<div class="card muted">${tr('noRentals')}</div>`}`;
 }
@@ -1462,14 +1480,27 @@ document.addEventListener('submit', async (ev) => {
     if (idx < 0) db.events.push(obj); else db.events[idx] = obj;
     queueSync('event_upsert', id, obj); await persist(); toast(tr('saved')); tab = 'events'; render(); flushSyncQueue();
   } else if (f.id === 'payF') {
-    const obj = { id: uid(), event_id: f.dataset.ev, amount: num(d.amount), paid_date: d.paid_date, note: (d.note || '').trim() };
-    db.payments.push(obj); queueSync('payment_upsert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
+    const id = f.dataset.id || uid();
+    const obj = { id, event_id: f.dataset.ev, amount: num(d.amount), paid_date: d.paid_date, note: (d.note || '').trim() };
+    const idx = db.payments.findIndex((p) => p.id === id);
+    if (idx < 0) db.payments.push(obj); else db.payments[idx] = obj;
+    editingPayId = '';
+    queueSync('payment_upsert', id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
   } else if (f.id === 'rentInF') {
-    const obj = { id: uid(), event_id: d.event_id, item_name: d.item_name.trim(), quantity: num(d.quantity), supplier_name: (d.supplier_name || '').trim(), supplier_phone: (d.supplier_phone || '').trim(), cost: num(d.cost) };
-    db.rentalsIn.push(obj); queueSync('rentin_upsert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
+    const id = f.dataset.id || uid();
+    const obj = { id, event_id: d.event_id, item_name: d.item_name.trim(), quantity: num(d.quantity), supplier_name: (d.supplier_name || '').trim(), supplier_phone: (d.supplier_phone || '').trim(), cost: num(d.cost) };
+    const idx = db.rentalsIn.findIndex((r) => r.id === id);
+    if (idx < 0) db.rentalsIn.push(obj); else db.rentalsIn[idx] = obj;
+    editingRentInId = '';
+    queueSync('rentin_upsert', id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
   } else if (f.id === 'rentOutF') {
-    const obj = { id: uid(), item_id: d.item_id, quantity: num(d.quantity), renter_name: d.renter_name.trim(), renter_phone: (d.renter_phone || '').trim(), price: num(d.price), start_date: d.start_date, end_date: d.end_date, returned: false };
-    db.rentalsOut.push(obj); queueSync('rentout_upsert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
+    const id = f.dataset.id || uid();
+    const prev = db.rentalsOut.find((r) => r.id === id);
+    const obj = { id, item_id: d.item_id, quantity: num(d.quantity), renter_name: d.renter_name.trim(), renter_phone: (d.renter_phone || '').trim(), price: num(d.price), start_date: d.start_date, end_date: d.end_date, returned: prev ? Boolean(prev.returned) : false };
+    const idx = db.rentalsOut.findIndex((r) => r.id === id);
+    if (idx < 0) db.rentalsOut.push(obj); else db.rentalsOut[idx] = obj;
+    editingRentOutId = '';
+    queueSync('rentout_upsert', id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
   } else if (f.id === 'designF') {
     designState.L = num(d.L) || 12; designState.W = num(d.W) || 8; designState.H = num(d.H) || 3.5;
     designState.style = d.style || 'wedding';
@@ -1502,8 +1533,8 @@ document.addEventListener('click', async (ev) => {
     } catch (e) { alert(e.message); }
   } else if (d.approve) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.approve}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved', role: 'worker' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
   else if (d.suspend) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.suspend}`, { method: 'PATCH', body: JSON.stringify({ status: 'suspended' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
-  else if (d.tab) { tab = d.tab; activeChecklistEventId = ''; activePaymentsEventId = ''; editingItemId = ''; pendingPhoto = ''; render(); }
-  else if (d.rentMode) { rentMode = d.rentMode; render(); }
+  else if (d.tab) { tab = d.tab; activeChecklistEventId = ''; activePaymentsEventId = ''; editingItemId = ''; editingPayId = ''; editingRentInId = ''; editingRentOutId = ''; pendingPhoto = ''; render(); }
+  else if (d.rentMode) { rentMode = d.rentMode; editingRentInId = ''; editingRentOutId = ''; render(); }
   else if (d.calMode) { calMode = d.calMode; localStorage.setItem('dasdecor_calmode', calMode); const [ey, em] = _isoToEthParts(calSelected); ethCalY = ey; ethCalM = em; render(); }
   else if (d.calPrev !== undefined) {
     if (calMode === 'eth') { ethCalM--; if (ethCalM < 1) { ethCalM = 13; ethCalY--; } }
@@ -1520,10 +1551,16 @@ document.addEventListener('click', async (ev) => {
   else if (d.chk) { activeChecklistEventId = d.chk; activePaymentsEventId = ''; render(); }
   else if ('chkBack' in d) { activeChecklistEventId = ''; render(); }
   else if (d.pay) { activePaymentsEventId = d.pay; activeChecklistEventId = ''; render(); }
-  else if ('payBack' in d) { activePaymentsEventId = ''; render(); }
-  else if (d.delPay) { if (confirm(tr('confirmDel'))) { db.payments = db.payments.filter((p) => p.id !== d.delPay); queueSync('payment_delete', d.delPay, null); await persist(); render(); flushSyncQueue(); } }
-  else if (d.delRin) { if (confirm(tr('confirmDel'))) { db.rentalsIn = db.rentalsIn.filter((r) => r.id !== d.delRin); queueSync('rentin_delete', d.delRin, null); await persist(); render(); flushSyncQueue(); } }
-  else if (d.delRout) { if (confirm(tr('confirmDel'))) { db.rentalsOut = db.rentalsOut.filter((r) => r.id !== d.delRout); queueSync('rentout_delete', d.delRout, null); await persist(); render(); flushSyncQueue(); } }
+  else if ('payBack' in d) { activePaymentsEventId = ''; editingPayId = ''; render(); }
+  else if (d.editPay) { editingPayId = d.editPay; render(); scrollTo(0, 0); }
+  else if ('cancelPay' in d) { editingPayId = ''; render(); }
+  else if (d.editRin) { editingRentInId = d.editRin; render(); scrollTo(0, 0); }
+  else if ('cancelRin' in d) { editingRentInId = ''; render(); }
+  else if (d.editRout) { editingRentOutId = d.editRout; render(); scrollTo(0, 0); }
+  else if ('cancelRout' in d) { editingRentOutId = ''; render(); }
+  else if (d.delPay) { if (confirm(tr('confirmDel'))) { if (editingPayId === d.delPay) editingPayId = ''; db.payments = db.payments.filter((p) => p.id !== d.delPay); queueSync('payment_delete', d.delPay, null); await persist(); render(); flushSyncQueue(); } }
+  else if (d.delRin) { if (confirm(tr('confirmDel'))) { if (editingRentInId === d.delRin) editingRentInId = ''; db.rentalsIn = db.rentalsIn.filter((r) => r.id !== d.delRin); queueSync('rentin_delete', d.delRin, null); await persist(); render(); flushSyncQueue(); } }
+  else if (d.delRout) { if (confirm(tr('confirmDel'))) { if (editingRentOutId === d.delRout) editingRentOutId = ''; db.rentalsOut = db.rentalsOut.filter((r) => r.id !== d.delRout); queueSync('rentout_delete', d.delRout, null); await persist(); render(); flushSyncQueue(); } }
   else if ('new' in d) openEventForm();
   else if (d.open) openEventForm(db.events.find((e) => e.id === d.open));
   else if ('cancelEv' in d) render();
