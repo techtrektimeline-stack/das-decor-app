@@ -820,17 +820,32 @@ function eventCardHTML(e) {
     </article>`;
 }
 
+const NAV_ICONS = {
+  events: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h4M8 18h7"/></svg>',
+  cal: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15" r="1.5"/></svg>',
+  items: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.27 8L12 13l8.73-5M12 13v9"/></svg>',
+  rent: '<svg viewBox="0 0 24 24"><path d="M4 7h12l-3-3M20 17H8l3 3"/><path d="M4 7v4M20 17v-4"/></svg>',
+  design: '<svg viewBox="0 0 24 24"><path d="M12 2l2.6 5.6L20 10l-5.4 2.4L12 18l-2.6-5.6L4 10l5.4-2.4L12 2z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
+  team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.5A5 5 0 0 1 21.5 20"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+};
+
 function renderNav() {
   const tabs = isOwner()
     ? [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['rent', tr('navRent')], ['design', tr('navDesign')], ['team', tr('navTeam')], ['more', tr('navMore')]]
     : [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['team', tr('navTeam')]];
-  $('#n').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  $('#n').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${NAV_ICONS[k] || ''}<span>${l}</span></button>`).join('');
 }
 
 function renderAuthScreen() {
   $('#m').innerHTML = `
-    <div class="card">
-      <h2>${tr('login')} / ${tr('signup')}</h2>
+    <div class="card auth-card">
+      <div class="auth-hero">
+        <img src="icon-192.png" alt="Das Decor">
+        <h2>Das Decor</h2>
+        <p>${lang === 'am' ? 'የዝግጅት ማስዋቢያ አስተዳደር' : 'Event Decoration Management'}</p>
+      </div>
+      <h3>${tr('login')} / ${tr('signup')}</h3>
       <form id="authF">
         <label>${tr('fullName')}</label>${field('name', tr('fullName'), 'text', '', '')}
         <label>${tr('email')}</label>${field('email', 'name@example.com', 'email', '')}

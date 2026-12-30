@@ -1,4 +1,4 @@
-const CACHE = 'das-v11';
+const CACHE = 'das-v12';
 const ASSETS = [
   './',
   'index.html',
