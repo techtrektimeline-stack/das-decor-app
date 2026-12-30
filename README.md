@@ -1,11 +1,13 @@
-# Das Decor App — Step 2 (`ሁለተኛ`)
+# Das Decor App — Step 3 (`ሶስተኛ`)
 
-Includes everything from Step 1 plus Section 10 Step 2:
-- **Calendar (`ቀን መቁጠሪያ`):** Monthly booked-days grid, next-30-days count, tap a date to inspect all events, times, venues, and shortages.
-- **Shortage Alerts:** Live time-overlap shortage checking inside the event editor, event list, and calendar day view (morning + evening non-overlapping reuse supported).
-- **Worker View:** Approved workers see upcoming events, venues, times, item quantities, and checklists with zero prices, costs, or team controls.
-- **Loading & Returning Checklist:** Tick off every item on load and return; unticked items are highlighted in red; supports quick damaged/lost counts and notes.
-- **Offline-First Sync (`IndexedDB` + Queue):** Saves immediately on the phone without internet and automatically syncs queued changes (`items`, `item_prices`, `events`, `event_financials`, `event_items`, `checklist_entries`) to Supabase when back online.
-- **Pre-configured `config.js`:** Already points to your live Supabase project URL and public publishable key.
-- **RFC-4122 UUID IDs:** Ensures offline-created items and events sync cleanly into Postgres `uuid` columns.
-- **Cache bump (`das-v3`):** Forces installed phones to pick up the new version.
+Complete Phase 1 implementation matching `Das Decor App Specification.pdf` Section 10:
+- **Step 1:** Login & Roles (Owner/Worker + Telegram invite), Inventory (categories, compressed photos, notes), Events, Automatic Pricing + Distance Zones.
+- **Step 2:** Calendar, Live Time-Overlap Shortage Alerts, Worker View (no prices), Loading & Returning Checklist, IndexedDB Offline Sync Queue.
+- **Step 3:**
+  - **Payments & Receipts (`ክፍያዎች`):** Multiple installments per event, total/paid/unpaid balance clearly highlighted.
+  - **Rentals (`ኪራይ`):** Rented-in supplier items (automatically deducted from event Profit) and Rented-out items with return tracking.
+  - **Damage & Loss Log with Photo:** Upload compressed damage photo directly inside the checklist.
+  - **Branded Quote PNG (`የዋጋ ምስል`):** Generates a clean Das Decor PNG quote card ready to share to Telegram.
+  - **Setup Time Estimates:** Log actual setup minutes per event type to show an estimated range (`2–3 ሰዓት`) + tight-schedule warning (`< 2 hrs` gap on same day).
+  - **Onboarding fix:** Brand-new logged-in users go straight to `Create Business (Owner)` instead of seeing the Worker banner.
+  - **Cache bump (`das-v4`):** Ensures phones pick up the new version automatically.

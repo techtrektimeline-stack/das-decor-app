@@ -1,8 +1,9 @@
-// Das Decor App — Step 2 (Spec Section 10)
+// Das Decor App — Step 3 (Spec Section 10)
 // Step 1: Login & Roles, Inventory, Events, Pricing
-// Step 2: Calendar, Shortage Alerts, Worker View, Loading/Returning Checklist, IndexedDB Offline Sync
+// Step 2: Calendar, Shortage Alerts, Worker View, Checklist, IndexedDB Offline Sync
+// Step 3: Payments & Receipts, Rented-In/Out + Profit, Damage Photo Log, Branded Quote PNG, Time Estimates
 
-const STORE_KEY = 'dasdecor_v3';
+const STORE_KEY = 'dasdecor_v4';
 const AUTH_KEY = 'dasdecor_auth';
 const LANG_KEY = 'dasdecor_lang';
 const IDB_NAME = 'dasdecor_idb';
@@ -20,7 +21,6 @@ const CATEGORIES = [
   ['stage', 'መድረክ', 'Stage'],
   ['other', 'ሌላ', 'Other']
 ];
-
 const EVENT_TYPES = [
   ['wedding', 'ሰርግ', 'Wedding'],
   ['party', 'ድግስ', 'Party'],
@@ -28,19 +28,16 @@ const EVENT_TYPES = [
   ['funeral', 'ሀዘን / መታሰቢያ', 'Funeral / Memorial'],
   ['other', 'ሌላ', 'Other']
 ];
-
 const CHANNELS = [
   ['telegram', 'ቴሌግራም', 'Telegram'],
   ['phone', 'ስልክ', 'Phone'],
   ['whatsapp', 'ዋትስአፕ', 'WhatsApp']
 ];
-
 const DEFAULT_ZONES = [
   { id: 'z1', name: 'ቅርብ (0-5 ኪ.ሜ)', price: 1500 },
   { id: 'z2', name: 'መካከለኛ (5-15 ኪ.ሜ)', price: 3000 },
   { id: 'z3', name: 'ሩቅ (15+ ኪ.ሜ)', price: 5000 }
 ];
-
 const DOW_AM = ['እሁ', 'ሰኞ', 'ማክ', 'ረቡ', 'ሐሙ', 'አር', 'ቅዳ'];
 const DOW_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS_AM = ['ጃንዋሪ', 'ፌብሩዋሪ', 'ማርች', 'ኤፕሪል', 'ሜይ', 'ጁን', 'ጁላይ', 'ኦገስት', 'ሴፕቴምበር', 'ኦክቶበር', 'ኖቬምበር', 'ዲሴምበር'];
@@ -50,8 +47,9 @@ const I18N = {
   am: {
     sub: 'የዝግጅት ማስዋቢያ',
     navEvents: 'ዝግጅቶች',
-    navCal: 'ቀን መቁጠሪያ',
+    navCal: 'ቀን መቁ.',
     navItems: 'እቃዎች',
+    navRent: 'ኪራይ',
     navTeam: 'ቡድን',
     navMore: 'ቅንብር',
     online: 'ኦንላይን',
@@ -75,7 +73,7 @@ const I18N = {
     saveEvent: 'ዝግጅቱን አስቀምጥ',
     cancel: 'ተመለስ',
     client: 'የደንበኛ ስም',
-    phone: 'ስልክ (ለምሳሌ 09...)',
+    phone: 'ስልክ (09...)',
     channel: 'የመገናኛ መንገድ',
     eventType: 'የዝግጅት አይነት',
     venue: 'የቦታ ስም',
@@ -90,11 +88,30 @@ const I18N = {
     labor: 'የሰራተኛ ክፍያ (አማራጭ)',
     discount: 'ቅናሽ (አማራጭ)',
     total: 'ጠቅላላ ዋጋ',
-    paid: 'የተከፈለ (ቅድመ ክፍያ)',
+    paid: 'የተከፈለ',
     balance: 'ቀሪ ሂሳብ',
-    sendCrew: 'ለሰራተኛ ላክ',
-    sendQuote: 'ዋጋ ላክ',
-    checklist: 'ማረጋገጫ ዝርዝር',
+    profit: 'ትርፍ',
+    sendCrew: 'ለሰራተኛ',
+    quoteImg: 'የዋጋ ምስል',
+    payments: 'ክፍያዎች',
+    addPayment: 'ክፍያ መዝግብ',
+    amount: 'መጠን (ብር)',
+    payNote: 'ማስታወሻ (ለምሳሌ ቅድመ ክፍያ)',
+    noPayments: 'ገና ክፍያ አልተመዘገበም።',
+    rentIn: 'የተከራዩ (ከአቅራቢ)',
+    rentOut: 'የሚያከራዩ (ለሌላ)',
+    supplier: 'የአቅራቢ ስም',
+    supplierPhone: 'የአቅራቢ ስልክ',
+    cost: 'የኪራይ ወጪ (ብር)',
+    renter: 'የተከራይ ስም',
+    renterPhone: 'የተከራይ ስልክ',
+    returnedFlag: 'ተመልሷል',
+    addRentIn: 'የተከራየ እቃ ጨምር',
+    addRentOut: 'የሚያከራይ እቃ ጨምር',
+    noRentals: 'ገና የተመዘገበ ኪራይ የለም።',
+    selectEvent: 'ዝግጅት ምረጥ',
+    selectItem: 'እቃ ምረጥ',
+    checklist: 'ማረጋገጫ',
     loaded: 'ተጭኗል',
     returned: 'ተመልሷል',
     missing: 'አልተረጋገጠም',
@@ -102,7 +119,12 @@ const I18N = {
     chkRetSummary: 'የተመለሰ',
     damaged: 'የተሰበረ',
     lost: 'የጠፋ',
+    dmgPhoto: 'የጉዳት ፎቶ (አማራጭ)',
     chkNote: 'ማስታወሻ (የተበላሸ/የጎደለ)',
+    setupTime: 'የማስዋብ ትክክለኛ ጊዜ (ደቂቃ)',
+    logTime: 'ጊዜ መዝግብ',
+    estRange: 'የሚገመት የማስዋብ ጊዜ',
+    tightGap: 'ሁለት ዝግጅቶች በጣም ተጠጋግተዋል',
     today: 'ዛሬ',
     next30: 'በሚቀጥሉት 30 ቀናት ውስጥ ያሉ ዝግጅቶች',
     noEventsDay: 'በዚህ ቀን የተያዘ ዝግጅት የለም።',
@@ -122,7 +144,6 @@ const I18N = {
     zoneName: 'የዞን ስም',
     zonePrice: 'ዋጋ (ብር)',
     teamTitle: 'ቡድን እና መግቢያ',
-    localMode: 'አሁን ያለው በነጠላ ስልክ ሙከራ (Local Mode) ነው።',
     login: 'ግባ',
     signup: 'ተመዝገብ',
     logout: 'ውጣ',
@@ -142,10 +163,11 @@ const I18N = {
   en: {
     sub: 'Event Decoration',
     navEvents: 'Events',
-    navCal: 'Calendar',
+    navCal: 'Cal',
     navItems: 'Items',
+    navRent: 'Rentals',
     navTeam: 'Team',
-    navMore: 'Settings',
+    navMore: 'More',
     online: 'Online',
     offline: 'Offline',
     pending: 'pending',
@@ -167,7 +189,7 @@ const I18N = {
     saveEvent: 'Save Event',
     cancel: 'Back',
     client: 'Client name',
-    phone: 'Phone (e.g. 09...)',
+    phone: 'Phone (09...)',
     channel: 'Preferred contact',
     eventType: 'Event type',
     venue: 'Venue name',
@@ -182,19 +204,43 @@ const I18N = {
     labor: 'Labor / extras (optional)',
     discount: 'Discount (optional)',
     total: 'Total price',
-    paid: 'Paid (deposit)',
-    balance: 'Remaining balance',
-    sendCrew: 'Send to crew',
-    sendQuote: 'Send quote',
+    paid: 'Paid',
+    balance: 'Balance',
+    profit: 'Profit',
+    sendCrew: 'Crew',
+    quoteImg: 'Quote Img',
+    payments: 'Payments',
+    addPayment: 'Add payment',
+    amount: 'Amount (ETB)',
+    payNote: 'Note (e.g. Deposit)',
+    noPayments: 'No payments recorded yet.',
+    rentIn: 'Rented In (Supplier)',
+    rentOut: 'Rented Out (To Others)',
+    supplier: 'Supplier name',
+    supplierPhone: 'Supplier phone',
+    cost: 'Rental cost (ETB)',
+    renter: 'Renter name',
+    renterPhone: 'Renter phone',
+    returnedFlag: 'Returned',
+    addRentIn: 'Add rented-in item',
+    addRentOut: 'Add rented-out item',
+    noRentals: 'No rentals recorded yet.',
+    selectEvent: 'Select event',
+    selectItem: 'Select item',
     checklist: 'Checklist',
     loaded: 'Loaded',
     returned: 'Returned',
-    missing: 'Not checked',
+    missing: 'Pending',
     chkSummary: 'Loaded',
     chkRetSummary: 'Returned',
     damaged: 'Damaged',
     lost: 'Lost',
+    dmgPhoto: 'Damage photo (optional)',
     chkNote: 'Note (broken/missing)',
+    setupTime: 'Actual setup duration (min)',
+    logTime: 'Log time',
+    estRange: 'Estimated setup time',
+    tightGap: 'Events scheduled too close together',
     today: 'Today',
     next30: 'Events in next 30 days',
     noEventsDay: 'No events booked on this date.',
@@ -214,7 +260,6 @@ const I18N = {
     zoneName: 'Zone name',
     zonePrice: 'Price (ETB)',
     teamTitle: 'Team & Login',
-    localMode: 'Running in single-device Local Mode.',
     login: 'Log in',
     signup: 'Sign up',
     logout: 'Log out',
@@ -229,7 +274,7 @@ const I18N = {
     pendingMsg: 'Your account is pending owner approval.',
     ownerRole: 'Owner',
     workerRole: 'Worker',
-    workerBanner: 'Worker view — loading & returning checklist (no prices)'
+    workerBanner: 'Worker view — checklist only (prices hidden)'
   }
 };
 
@@ -240,27 +285,22 @@ const labelOf = (list, code) => {
   return row ? (lang === 'en' ? row[2] : row[1]) : (code || '');
 };
 
-// RFC-4122 UUID v4 generator (required for Supabase Postgres uuid columns)
 function uid() {
   if (crypto && crypto.randomUUID) return crypto.randomUUID();
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
   });
 }
 
-// Lightweight IndexedDB store with localStorage fallback
+// IndexedDB with localStorage fallback
 let idbPromise = null;
 function openIDB() {
   if (idbPromise) return idbPromise;
   idbPromise = new Promise((resolve) => {
     if (!('indexedDB' in window)) return resolve(null);
     const req = indexedDB.open(IDB_NAME, IDB_VER);
-    req.onupgradeneeded = () => {
-      const d = req.result;
-      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
-    };
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => resolve(null);
   });
@@ -268,12 +308,9 @@ function openIDB() {
 }
 async function idbGet(key) {
   const d = await openIDB();
-  if (!d) {
-    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
-  }
+  if (!d) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
   return new Promise((resolve) => {
-    const tx = d.transaction('kv', 'readonly');
-    const r = tx.objectStore('kv').get(key);
+    const r = d.transaction('kv', 'readonly').objectStore('kv').get(key);
     r.onsuccess = () => resolve(r.result ?? null);
     r.onerror = () => resolve(null);
   });
@@ -291,20 +328,20 @@ async function idbSet(key, val) {
 }
 
 let db = {
-  items: [],
-  events: [],
-  checklist: {}, // key: `${eventId}__${itemId}` -> {loaded, returned, damaged, lost, note, updated_at}
-  zones: [...DEFAULT_ZONES],
-  pendingSync: [] // queue of {type, id, payload, ts}
+  items: [], events: [], checklist: {},
+  payments: [], rentalsIn: [], rentalsOut: [], timeLogs: [],
+  zones: [...DEFAULT_ZONES], pendingSync: []
 };
 let auth = null;
 try { auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (_) {}
 let profile = null;
 let teamProfiles = [];
 let tab = 'events';
+let rentMode = 'in';
 let editingItemId = '';
 let pendingPhoto = '';
 let activeChecklistEventId = '';
+let activePaymentsEventId = '';
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 let calSelected = new Date().toISOString().slice(0, 10);
@@ -325,10 +362,7 @@ function toast(msg) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2200);
 }
-async function persist() {
-  await idbSet(STORE_KEY, db);
-  updateSyncBadge();
-}
+async function persist() { await idbSet(STORE_KEY, db); updateSyncBadge(); }
 function queueSync(type, id, payload) {
   db.pendingSync = (db.pendingSync || []).filter((q) => !(q.type === type && q.id === id));
   db.pendingSync.push({ type, id, payload, ts: new Date().toISOString() });
@@ -337,25 +371,26 @@ function updateSyncBadge() {
   const btn = $('#syncBtn');
   if (!btn) return;
   const n = (db.pendingSync || []).length;
-  if (!navigator.onLine) {
-    btn.className = 'chip off';
-    btn.textContent = `● ${tr('offline')}${n ? ` (${n})` : ''}`;
-  } else if (n > 0) {
-    btn.className = 'chip sync';
-    btn.textContent = `↻ ${n} ${tr('pending')}`;
-  } else {
-    btn.className = 'chip';
-    btn.textContent = `● ${tr('online')}`;
-  }
+  if (!navigator.onLine) { btn.className = 'chip off'; btn.textContent = `● ${tr('offline')}${n ? ` (${n})` : ''}`; }
+  else if (n > 0) { btn.className = 'chip sync'; btn.textContent = `↻ ${n} ${tr('pending')}`; }
+  else { btn.className = 'chip'; btn.textContent = `● ${tr('online')}`; }
 }
 
-// Pricing & Shortage detection
-function calcItemsSubtotal(qtyObj) {
-  return Object.entries(qtyObj || {}).reduce((s, [id, q]) => s + num(q) * num(getItem(id)?.price), 0);
+// Calculations
+function calcItemsSubtotal(qtyObj) { return Object.entries(qtyObj || {}).reduce((s, [id, q]) => s + num(q) * num(getItem(id)?.price), 0); }
+function calcTotal(e) { return Math.max(0, calcItemsSubtotal(e.qty) + num(e.transport) + num(e.labor) - num(e.discount)); }
+function calcPaid(eventId) { return (db.payments || []).filter((p) => p.event_id === eventId).reduce((s, p) => s + num(p.amount), 0); }
+function calcRentalInCost(eventId) { return (db.rentalsIn || []).filter((r) => r.event_id === eventId).reduce((s, r) => s + num(r.cost), 0); }
+function calcProfit(e) { return calcTotal(e) - calcRentalInCost(e.id) - num(e.labor); }
+
+function estRangeForType(type) {
+  const logs = (db.timeLogs || []).filter((l) => l.event_type === type).map((l) => num(l.actual_minutes)).filter((m) => m > 0);
+  if (!logs.length) return '';
+  const minH = (Math.min(...logs) / 60).toFixed(1).replace(/\.0$/, '');
+  const maxH = (Math.max(...logs) / 60).toFixed(1).replace(/\.0$/, '');
+  return minH === maxH ? `${minH} ${lang === 'en' ? 'hr' : 'ሰዓት'}` : `${minH}–${maxH} ${lang === 'en' ? 'hrs' : 'ሰዓት'}`;
 }
-function calcTotal(e) {
-  return Math.max(0, calcItemsSubtotal(e.qty) + num(e.transport) + num(e.labor) - num(e.discount));
-}
+
 function span(e) {
   const t = (x) => Date.parse(`${e.date}T${x || '00:00'}`) / 60000;
   let a = t(e.start), b = t(e.end);
@@ -367,53 +402,23 @@ function shortages(e, overrideList = null) {
   const [a, b] = span(e);
   if (!a || !b) return [];
   const all = overrideList || db.events;
-  const over = all.filter((x) => {
-    const [c, d] = span(x);
-    return c < b && a < d;
-  });
+  const over = all.filter((x) => { const [c, d] = span(x); return c < b && a < d; });
   return Object.keys(e.qty || {}).map((id) => {
     const it = getItem(id);
     if (!it) return null;
     const need = over.reduce((s, x) => s + num(x.qty?.[id]), 0);
-    if (need > it.stock) return `${it.name}: ${need - it.stock} ${tr('shortSuffix')}`;
-    return null;
+    return need > it.stock ? `${it.name}: ${need - it.stock} ${tr('shortSuffix')}` : null;
   }).filter(Boolean);
 }
-
-// Share helpers
-function crewText(e) {
-  const lines = Object.entries(e.qty || {})
-    .filter(([, q]) => q > 0)
-    .map(([id, q]) => `• ${getItem(id)?.name || id}: ${q}`);
-  return `${e.client} (${labelOf(EVENT_TYPES, e.type)})\n${e.date} | ${e.start}-${e.end}\n${e.venue}${e.address ? ' — ' + e.address : ''}\n${lines.join('\n')}`;
-}
-function quoteText(e) {
-  const lines = Object.entries(e.qty || {})
-    .filter(([, q]) => q > 0)
-    .map(([id, q]) => {
-      const it = getItem(id);
-      return `• ${it?.name || id}: ${q} × ${fmt(it?.price)} = ${fmt(q * num(it?.price))} ${tr('birr')}`;
-    });
-  const tot = calcTotal(e);
-  const bal = Math.max(0, tot - num(e.paid));
-  return [
-    'Das Decor',
-    `${e.client} (${labelOf(EVENT_TYPES, e.type)})`,
-    `${e.date} | ${e.start}-${e.end}`,
-    `${e.venue}`,
-    '---',
-    ...lines,
-    e.transport ? `${tr('transport')}: ${fmt(e.transport)} ${tr('birr')}` : '',
-    e.labor ? `${tr('labor')}: ${fmt(e.labor)} ${tr('birr')}` : '',
-    e.discount ? `${tr('discount')}: -${fmt(e.discount)} ${tr('birr')}` : '',
-    `${tr('total')}: ${fmt(tot)} ${tr('birr')}`,
-    e.paid ? `${tr('paid')}: ${fmt(e.paid)} ${tr('birr')} | ${tr('balance')}: ${fmt(bal)} ${tr('birr')}` : ''
-  ].filter(Boolean).join('\n');
-}
-function shareText(text) {
-  if (navigator.share) navigator.share({ text }).catch(() => {});
-  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast(tr('copied')));
-  else alert(text);
+function hasTightGap(e) {
+  const [a, b] = span(e);
+  return db.events.some((x) => {
+    if (x.id === e.id || x.date !== e.date) return false;
+    const [c, d] = span(x);
+    if (c < b && a < d) return false; // already overlapping
+    const gap = c >= b ? c - b : a - d;
+    return gap >= 0 && gap < 120;
+  });
 }
 
 // Photo compression
@@ -423,7 +428,7 @@ function compressPhoto(file) {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const max = 320;
+        const max = 360;
         const scale = Math.min(1, max / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
         c.width = Math.round(img.width * scale);
@@ -437,6 +442,117 @@ function compressPhoto(file) {
     reader.onerror = () => resolve('');
     reader.readAsDataURL(file);
   });
+}
+
+// Share helpers
+function crewText(e) {
+  const lines = Object.entries(e.qty || {}).filter(([, q]) => q > 0).map(([id, q]) => `• ${getItem(id)?.name || id}: ${q}`);
+  return `${e.client} (${labelOf(EVENT_TYPES, e.type)})\n${e.date} | ${e.start}-${e.end}\n${e.venue}${e.address ? ' — ' + e.address : ''}\n${lines.join('\n')}`;
+}
+function shareText(text) {
+  if (navigator.share) navigator.share({ text }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast(tr('copied')));
+  else alert(text);
+}
+
+// Branded Quote PNG generator (Section 6.13)
+async function shareQuoteImage(e) {
+  const rows = Object.entries(e.qty || {}).filter(([, q]) => q > 0).map(([id, q]) => {
+    const it = getItem(id);
+    return { name: it?.name || id, q, price: num(it?.price), sum: q * num(it?.price) };
+  });
+  const tot = calcTotal(e);
+  const paid = calcPaid(e.id);
+  const bal = Math.max(0, tot - paid);
+
+  const W = 720;
+  const H = Math.max(540, 350 + rows.length * 36 + 150);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#134a2c';
+  ctx.fillRect(0, 0, W, 118);
+  ctx.fillStyle = '#9c6f10';
+  ctx.fillRect(0, 118, W, 8);
+
+  // Logo if loaded
+  try {
+    const logo = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = 'icon-192.png'; });
+    ctx.drawImage(logo, 28, 22, 72, 72);
+  } catch (_) {}
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px system-ui, sans-serif';
+  ctx.fillText('Das Decor', 116, 62);
+  ctx.font = '18px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillText(tr('sub') + ' — ' + (lang === 'en' ? 'Client Quote' : 'የዋጋ ዝርዝር'), 116, 92);
+
+  let y = 165;
+  ctx.fillStyle = '#1c2b22';
+  ctx.font = 'bold 22px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillText(`${e.client} (${labelOf(EVENT_TYPES, e.type)})`, 32, y);
+  y += 30;
+  ctx.font = '17px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillStyle = '#5a695f';
+  ctx.fillText(`${e.date} | ${e.start} - ${e.end} | ${e.venue}`, 32, y);
+  y += 32;
+
+  ctx.fillStyle = '#e4dccb';
+  ctx.fillRect(32, y, W - 64, 2);
+  y += 28;
+
+  ctx.fillStyle = '#1c2b22';
+  ctx.font = 'bold 16px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillText(lang === 'en' ? 'Item' : 'እቃ', 36, y);
+  ctx.fillText(lang === 'en' ? 'Qty × Price' : 'ብዛት × ዋጋ', 400, y);
+  ctx.fillText(lang === 'en' ? 'Total' : 'ድምር', 585, y);
+  y += 14;
+  ctx.fillStyle = '#e4dccb';
+  ctx.fillRect(32, y, W - 64, 1);
+  y += 24;
+
+  ctx.font = '16px system-ui, "Noto Sans Ethiopic", sans-serif';
+  rows.forEach((r) => {
+    ctx.fillStyle = '#1c2b22';
+    ctx.fillText(r.name.slice(0, 28), 36, y);
+    ctx.fillStyle = '#5a695f';
+    ctx.fillText(`${r.q} × ${fmt(r.price)}`, 400, y);
+    ctx.fillStyle = '#1c2b22';
+    ctx.fillText(`${fmt(r.sum)}`, 585, y);
+    y += 32;
+  });
+
+  y += 10;
+  ctx.fillStyle = '#eef5f0';
+  ctx.fillRect(32, y, W - 64, 138);
+  y += 28;
+  ctx.fillStyle = '#1c2b22';
+  ctx.font = '16px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillText(`${tr('transport')}: ${fmt(e.transport)} ${tr('birr')}   |   ${tr('labor')}: ${fmt(e.labor)} ${tr('birr')}   |   ${tr('discount')}: -${fmt(e.discount)}`, 48, y);
+  y += 36;
+  ctx.fillStyle = '#134a2c';
+  ctx.font = 'bold 26px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillText(`${tr('total')}: ${fmt(tot)} ${tr('birr')}`, 48, y);
+  y += 36;
+  ctx.fillStyle = bal > 0 ? '#a3231b' : '#134a2c';
+  ctx.font = 'bold 18px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillText(`${tr('paid')}: ${fmt(paid)} ${tr('birr')}   |   ${tr('balance')}: ${fmt(bal)} ${tr('birr')}`, 48, y);
+
+  c.toBlob(async (blob) => {
+    if (!blob) return;
+    const file = new File([blob], `das-decor-quote-${e.date || 'event'}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Das Decor Quote' }); return; } catch (_) {}
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    a.click();
+    toast(tr('saved'));
+  }, 'image/png');
 }
 
 // Supabase REST helper
@@ -465,58 +581,73 @@ async function flushSyncQueue() {
   const remaining = [];
   for (const job of (db.pendingSync || [])) {
     try {
+      const p = job.payload;
       if (job.type === 'item_upsert' && profile.role === 'owner') {
-        const i = job.payload;
         await sbFetch('/rest/v1/items?on_conflict=id', {
           method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
-          body: JSON.stringify({
-            id: i.id, business_id: profile.business_id, name: i.name, category: i.category,
-            total_quantity: i.stock, notes: i.notes, photo_url: i.photo || null, updated_at: job.ts
-          })
+          body: JSON.stringify({ id: p.id, business_id: profile.business_id, name: p.name, category: p.category, total_quantity: p.stock, notes: p.notes, photo_url: p.photo || null, updated_at: job.ts })
         });
         await sbFetch('/rest/v1/item_prices?on_conflict=item_id', {
           method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
-          body: JSON.stringify({ item_id: i.id, business_id: profile.business_id, unit_price: i.price, updated_at: job.ts })
+          body: JSON.stringify({ item_id: p.id, business_id: profile.business_id, unit_price: p.price, updated_at: job.ts })
         });
       } else if (job.type === 'item_delete' && profile.role === 'owner') {
         await sbFetch(`/rest/v1/items?id=eq.${job.id}`, { method: 'DELETE' });
       } else if (job.type === 'event_upsert' && profile.role === 'owner') {
-        const e = job.payload;
         await sbFetch('/rest/v1/events?on_conflict=id', {
           method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
           body: JSON.stringify({
-            id: e.id, business_id: profile.business_id, type: e.type,
-            client_name: e.client, client_phone: e.phone, contact_channel: e.channel,
-            venue: e.venue, address: e.address, event_date: e.date,
-            start_time: e.start, end_time: e.end, updated_at: job.ts
+            id: p.id, business_id: profile.business_id, type: p.type, client_name: p.client,
+            client_phone: p.phone, contact_channel: p.channel, venue: p.venue, address: p.address,
+            event_date: p.date, start_time: p.start, end_time: p.end, updated_at: job.ts
           })
         });
         await sbFetch('/rest/v1/event_financials?on_conflict=event_id', {
           method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
-          body: JSON.stringify({
-            event_id: e.id, business_id: profile.business_id,
-            transport_cost: e.transport, labor_cost: e.labor, discount: e.discount, updated_at: job.ts
-          })
+          body: JSON.stringify({ event_id: p.id, business_id: profile.business_id, transport_cost: p.transport, labor_cost: p.labor, discount: p.discount, updated_at: job.ts })
         });
-        await sbFetch(`/rest/v1/event_items?event_id=eq.${e.id}`, { method: 'DELETE' });
-        const rows = Object.entries(e.qty || {}).filter(([, q]) => q > 0).map(([item_id, quantity]) => ({
-          business_id: profile.business_id, event_id: e.id, item_id, quantity, source: 'own', updated_at: job.ts
+        await sbFetch(`/rest/v1/event_items?event_id=eq.${p.id}`, { method: 'DELETE' });
+        const rows = Object.entries(p.qty || {}).filter(([, q]) => q > 0).map(([item_id, quantity]) => ({
+          business_id: profile.business_id, event_id: p.id, item_id, quantity, source: 'own', updated_at: job.ts
         }));
-        if (rows.length) {
-          await sbFetch('/rest/v1/event_items', { method: 'POST', body: JSON.stringify(rows) });
-        }
+        if (rows.length) await sbFetch('/rest/v1/event_items', { method: 'POST', body: JSON.stringify(rows) });
       } else if (job.type === 'event_delete' && profile.role === 'owner') {
         await sbFetch(`/rest/v1/events?id=eq.${job.id}`, { method: 'DELETE' });
       } else if (job.type === 'checklist_upsert') {
-        const c = job.payload;
         await sbFetch('/rest/v1/checklist_entries?on_conflict=event_id,item_id', {
           method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
           body: JSON.stringify({
-            business_id: profile.business_id, event_id: c.event_id, item_id: c.item_id,
-            loaded: Boolean(c.loaded), returned: Boolean(c.returned),
-            damaged_qty: num(c.damaged), lost_qty: num(c.lost),
-            note: c.note || '', updated_by: auth.user.id, updated_at: job.ts
+            business_id: profile.business_id, event_id: p.event_id, item_id: p.item_id,
+            loaded: Boolean(p.loaded), returned: Boolean(p.returned),
+            damaged_qty: num(p.damaged), lost_qty: num(p.lost),
+            note: p.note || '', photo_url: p.photo || null, updated_by: auth.user.id, updated_at: job.ts
           })
+        });
+      } else if (job.type === 'payment_upsert' && profile.role === 'owner') {
+        await sbFetch('/rest/v1/payments?on_conflict=id', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({ id: p.id, business_id: profile.business_id, event_id: p.event_id, amount: p.amount, paid_date: p.paid_date, note: p.note || '' })
+        });
+      } else if (job.type === 'payment_delete' && profile.role === 'owner') {
+        await sbFetch(`/rest/v1/payments?id=eq.${job.id}`, { method: 'DELETE' });
+      } else if (job.type === 'rentin_upsert' && profile.role === 'owner') {
+        await sbFetch('/rest/v1/rentals_in?on_conflict=id', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({ id: p.id, business_id: profile.business_id, event_id: p.event_id, item_name: p.item_name, quantity: p.quantity, supplier_name: p.supplier_name, supplier_phone: p.supplier_phone, cost: p.cost })
+        });
+      } else if (job.type === 'rentin_delete' && profile.role === 'owner') {
+        await sbFetch(`/rest/v1/rentals_in?id=eq.${job.id}`, { method: 'DELETE' });
+      } else if (job.type === 'rentout_upsert' && profile.role === 'owner') {
+        await sbFetch('/rest/v1/rentals_out?on_conflict=id', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({ id: p.id, business_id: profile.business_id, item_id: p.item_id, quantity: p.quantity, renter_name: p.renter_name, renter_phone: p.renter_phone, price: p.price, start_date: p.start_date, end_date: p.end_date, returned: Boolean(p.returned) })
+        });
+      } else if (job.type === 'rentout_delete' && profile.role === 'owner') {
+        await sbFetch(`/rest/v1/rentals_out?id=eq.${job.id}`, { method: 'DELETE' });
+      } else if (job.type === 'timelog_insert') {
+        await sbFetch('/rest/v1/setup_time_logs', {
+          method: 'POST',
+          body: JSON.stringify({ id: p.id, business_id: profile.business_id, event_id: p.event_id, event_type: p.event_type, actual_minutes: p.actual_minutes, logged_by: auth.user.id })
         });
       }
     } catch (e) {
@@ -533,61 +664,57 @@ async function loadProfileAndData() {
   if (!HAS_SB || !auth?.user?.id || !navigator.onLine) return;
   const rows = await sbFetch(`/rest/v1/profiles?id=eq.${auth.user.id}&select=*`);
   profile = rows?.[0] || null;
-  if (!profile || profile.status !== 'approved') return;
+  if (!profile) { tab = 'team'; return; }
+  if (profile.status !== 'approved') return;
 
   await flushSyncQueue();
 
-  const [items, events, evItems, chks] = await Promise.all([
+  const [items, events, evItems, chks, logs] = await Promise.all([
     sbFetch(`/rest/v1/items?select=*&order=name.asc`),
     sbFetch(`/rest/v1/events?select=*&order=event_date.asc,start_time.asc`),
     sbFetch(`/rest/v1/event_items?select=*`),
-    sbFetch(`/rest/v1/checklist_entries?select=*`)
+    sbFetch(`/rest/v1/checklist_entries?select=*`),
+    sbFetch(`/rest/v1/setup_time_logs?select=*`)
   ]);
 
-  let priceMap = {}, finMap = {}, payMap = {};
+  let priceMap = {}, finMap = {};
   if (profile.role === 'owner') {
-    const [prices, fins, pays, team] = await Promise.all([
+    const [prices, fins, pays, rIn, rOut, team] = await Promise.all([
       sbFetch(`/rest/v1/item_prices?select=*`),
       sbFetch(`/rest/v1/event_financials?select=*`),
-      sbFetch(`/rest/v1/payments?select=*`),
+      sbFetch(`/rest/v1/payments?select=*&order=paid_date.desc`),
+      sbFetch(`/rest/v1/rentals_in?select=*&order=created_at.desc`),
+      sbFetch(`/rest/v1/rentals_out?select=*&order=created_at.desc`),
       sbFetch(`/rest/v1/profiles?business_id=eq.${profile.business_id}&select=*&order=created_at.desc`)
     ]);
     (prices || []).forEach((p) => { priceMap[p.item_id] = Number(p.unit_price || 0); });
     (fins || []).forEach((f) => { finMap[f.event_id] = f; });
-    (pays || []).forEach((p) => { payMap[p.event_id] = (payMap[p.event_id] || 0) + Number(p.amount || 0); });
+    db.payments = (pays || []).map((p) => ({ id: p.id, event_id: p.event_id, amount: Number(p.amount), paid_date: p.paid_date, note: p.note || '' }));
+    db.rentalsIn = rIn || [];
+    db.rentalsOut = rOut || [];
     teamProfiles = team || [];
   }
 
   const qtyByEvent = {};
-  (evItems || []).forEach((ei) => {
-    qtyByEvent[ei.event_id] = qtyByEvent[ei.event_id] || {};
-    qtyByEvent[ei.event_id][ei.item_id] = ei.quantity;
-  });
+  (evItems || []).forEach((ei) => { qtyByEvent[ei.event_id] = qtyByEvent[ei.event_id] || {}; qtyByEvent[ei.event_id][ei.item_id] = ei.quantity; });
 
-  db.items = (items || []).map((i) => ({
-    id: i.id, name: i.name, category: i.category, stock: i.total_quantity,
-    price: priceMap[i.id] || 0, notes: i.notes || '', photo: i.photo_url || ''
-  }));
+  db.items = (items || []).map((i) => ({ id: i.id, name: i.name, category: i.category, stock: i.total_quantity, price: priceMap[i.id] || 0, notes: i.notes || '', photo: i.photo_url || '' }));
   db.events = (events || []).map((e) => {
     const f = finMap[e.id] || {};
     return {
-      id: e.id, type: e.type, client: e.client_name, phone: e.client_phone || '',
-      channel: e.contact_channel || 'telegram', venue: e.venue, address: e.address || '',
-      date: e.event_date, start: String(e.start_time || '').slice(0, 5), end: String(e.end_time || '').slice(0, 5),
-      transport: Number(f.transport_cost || 0), labor: Number(f.labor_cost || 0),
-      discount: Number(f.discount || 0), paid: Number(payMap[e.id] || 0),
+      id: e.id, type: e.type, client: e.client_name, phone: e.client_phone || '', channel: e.contact_channel || 'telegram',
+      venue: e.venue, address: e.address || '', date: e.event_date,
+      start: String(e.start_time || '').slice(0, 5), end: String(e.end_time || '').slice(0, 5),
+      transport: Number(f.transport_cost || 0), labor: Number(f.labor_cost || 0), discount: Number(f.discount || 0),
       qty: qtyByEvent[e.id] || {}
     };
   });
   const nextChk = { ...db.checklist };
   (chks || []).forEach((c) => {
-    nextChk[chkKey(c.event_id, c.item_id)] = {
-      loaded: Boolean(c.loaded), returned: Boolean(c.returned),
-      damaged: Number(c.damaged_qty || 0), lost: Number(c.lost_qty || 0),
-      note: c.note || '', updated_at: c.updated_at
-    };
+    nextChk[chkKey(c.event_id, c.item_id)] = { loaded: Boolean(c.loaded), returned: Boolean(c.returned), damaged: Number(c.damaged_qty || 0), lost: Number(c.lost_qty || 0), note: c.note || '', photo: c.photo_url || '' };
   });
   db.checklist = nextChk;
+  db.timeLogs = logs || [];
   await persist();
 }
 
@@ -598,11 +725,17 @@ const field = (n, p, t = 'text', v = '', x = 'required') =>
 function eventCardHTML(e) {
   const owner = isOwner();
   const tot = calcTotal(e);
-  const bal = Math.max(0, tot - num(e.paid));
+  const paid = calcPaid(e.id);
+  const bal = Math.max(0, tot - paid);
+  const profit = calcProfit(e);
   const warns = shortages(e);
+  const tight = hasTightGap(e);
+  const est = estRangeForType(e.type);
   const itemIds = Object.keys(e.qty || {}).filter((id) => num(e.qty[id]) > 0);
   const loadedCount = itemIds.filter((id) => db.checklist[chkKey(e.id, id)]?.loaded).length;
   const retCount = itemIds.filter((id) => db.checklist[chkKey(e.id, id)]?.returned).length;
+  const dmgCount = itemIds.reduce((s, id) => s + num(db.checklist[chkKey(e.id, id)]?.damaged) + num(db.checklist[chkKey(e.id, id)]?.lost), 0);
+
   return `
     <article class="card">
       <div class="r" style="justify-content:space-between;align-items:flex-start">
@@ -611,25 +744,31 @@ function eventCardHTML(e) {
       </div>
       <div class="muted">${esc(e.start)} - ${esc(e.end)} | ${esc(e.venue)}${e.address ? ' (' + esc(e.address) + ')' : ''}</div>
       ${owner && e.phone ? `<div class="muted">${esc(e.phone)} · ${esc(labelOf(CHANNELS, e.channel))}</div>` : ''}
-      ${itemIds.length ? `<div class="muted">${tr('chkSummary')}: ${loadedCount}/${itemIds.length} · ${tr('chkRetSummary')}: ${retCount}/${itemIds.length}</div>` : ''}
-      ${owner ? `<div style="margin-top:5px"><strong>${fmt(tot)} ${tr('birr')}</strong> <span class="badge ${bal > 0 ? 'warn' : ''}">${tr('balance')}: ${fmt(bal)} ${tr('birr')}</span></div>` : ''}
+      ${est ? `<div class="muted">${tr('estRange')}: <strong>${esc(est)}</strong></div>` : ''}
+      ${itemIds.length ? `<div class="muted">${tr('chkSummary')}: ${loadedCount}/${itemIds.length} · ${tr('chkRetSummary')}: ${retCount}/${itemIds.length}${dmgCount ? ` · <span class="badge warn">${tr('damaged')}/${tr('lost')}: ${dmgCount}</span>` : ''}</div>` : ''}
+      ${owner ? `
+        <div style="margin-top:5px">
+          <strong>${fmt(tot)} ${tr('birr')}</strong>
+          <span class="badge ${bal > 0 ? 'warn' : ''}">${tr('balance')}: ${fmt(bal)} ${tr('birr')}</span>
+          <span class="badge gold">${tr('profit')}: ${fmt(profit)} ${tr('birr')}</span>
+        </div>` : ''}
       ${warns.map((s) => `<div class="w">⚠ ${esc(s)}</div>`).join('')}
+      ${tight ? `<div class="info">⏱ ${tr('tightGap')}</div>` : ''}
       <div class="r-wrap">
         <button type="button" class="s" data-chk="${esc(e.id)}">✓ ${tr('checklist')}</button>
+        ${owner ? `<button type="button" class="s" data-pay="${esc(e.id)}">${tr('payments')}</button>` : ''}
         ${owner ? `<button type="button" class="s" data-open="${esc(e.id)}">${tr('edit')}</button>` : ''}
         <button type="button" class="s" data-crew="${esc(e.id)}">${tr('sendCrew')}</button>
-        ${owner ? `<button type="button" class="s" data-quote="${esc(e.id)}">${tr('sendQuote')}</button>` : ''}
+        ${owner ? `<button type="button" class="s" data-quote-img="${esc(e.id)}">${tr('quoteImg')}</button>` : ''}
       </div>
     </article>`;
 }
 
 function renderNav() {
   const tabs = isOwner()
-    ? [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['team', tr('navTeam')], ['more', tr('navMore')]]
+    ? [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['rent', tr('navRent')], ['team', tr('navTeam')], ['more', tr('navMore')]]
     : [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['team', tr('navTeam')]];
-  $('#n').innerHTML = tabs
-    .map(([k, l]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</button>`)
-    .join('');
+  $('#n').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</button>`).join('');
 }
 
 function renderAuthScreen() {
@@ -639,12 +778,9 @@ function renderAuthScreen() {
       <h2>${tr('login')} / ${tr('signup')}</h2>
       ${invite ? `<p class="badge gold">Invite: ${esc(invite.slice(0, 8))}...</p>` : ''}
       <form id="authF">
-        <label>${tr('fullName')}</label>
-        ${field('name', tr('fullName'), 'text', '', '')}
-        <label>${tr('email')}</label>
-        ${field('email', 'name@example.com', 'email', '')}
-        <label>${tr('password')}</label>
-        ${field('password', '••••••', 'password', '', 'required minlength="6"')}
+        <label>${tr('fullName')}</label>${field('name', tr('fullName'), 'text', '', '')}
+        <label>${tr('email')}</label>${field('email', 'name@example.com', 'email', '')}
+        <label>${tr('password')}</label>${field('password', '••••••', 'password', '', 'required minlength="6"')}
         <input type="hidden" name="invite" value="${esc(invite)}">
         <div class="r" style="margin-top:8px">
           <button type="submit">${tr('login')}</button>
@@ -657,10 +793,114 @@ function renderAuthScreen() {
 function renderEvents() {
   const owner = isOwner();
   const list = [...db.events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  return `${!owner ? `<div class="card"><span class="badge gold">${tr('workerBanner')}</span></div>` : `<button type="button" data-new>${tr('newEvent')}</button>`}${list.length ? list.map(eventCardHTML).join('') : `<div class="card muted">${tr('noEvents')}</div>`}`;
+}
+
+function renderPayments(evId) {
+  const e = db.events.find((x) => x.id === evId);
+  if (!e) { activePaymentsEventId = ''; return renderEvents(); }
+  const tot = calcTotal(e);
+  const paid = calcPaid(evId);
+  const bal = Math.max(0, tot - paid);
+  const list = (db.payments || []).filter((p) => p.event_id === evId).sort((a, b) => (b.paid_date || '').localeCompare(a.paid_date || ''));
   return `
-    ${!owner ? `<div class="card"><span class="badge gold">${tr('workerBanner')}</span></div>` : `<button type="button" data-new>${tr('newEvent')}</button>`}
-    ${list.length ? list.map(eventCardHTML).join('') : `<div class="card muted">${tr('noEvents')}</div>`}
+    <div class="card">
+      <div class="r" style="justify-content:space-between">
+        <h2>${tr('payments')} — ${esc(e.client)}</h2>
+        <button type="button" class="s" style="flex:0 0 auto;width:auto" data-pay-back>${tr('cancel')}</button>
+      </div>
+      <div class="total-box">
+        <div>${tr('total')}: <strong>${fmt(tot)} ${tr('birr')}</strong></div>
+        <div>${tr('paid')}: <strong>${fmt(paid)} ${tr('birr')}</strong></div>
+        <div class="big" style="color:${bal > 0 ? '#a3231b' : '#134a2c'}">${tr('balance')}: ${fmt(bal)} ${tr('birr')}</div>
+      </div>
+      <form id="payF" data-ev="${esc(evId)}">
+        <div class="r">
+          <div><label>${tr('amount')}</label>${field('amount', '0', 'number', '', 'required min="1" step="0.01"')}</div>
+          <div><label>${tr('date')}</label>${field('paid_date', '', 'date', new Date().toISOString().slice(0, 10))}</div>
+        </div>
+        <label>${tr('payNote')}</label>${field('note', tr('payNote'), 'text', '', '')}
+        <button type="submit">${tr('addPayment')}</button>
+      </form>
+    </div>
+    ${list.length ? list.map((p) => `
+      <div class="card r" style="justify-content:space-between">
+        <div><strong>${fmt(p.amount)} ${tr('birr')}</strong> <span class="muted">${esc(p.paid_date)}</span>${p.note ? `<div class="muted">${esc(p.note)}</div>` : ''}</div>
+        <button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-pay="${esc(p.id)}">×</button>
+      </div>`).join('') : `<div class="card muted">${tr('noPayments')}</div>`}
   `;
+}
+
+function renderRentals() {
+  const evOpts = db.events.map((e) => `<option value="${esc(e.id)}">${esc(e.client)} (${esc(e.date)})</option>`).join('');
+  const itOpts = db.items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)} (${i.stock})</option>`).join('');
+  const seg = `
+    <div class="seg">
+      <button type="button" class="s" data-rent-mode="in" aria-pressed="${rentMode === 'in'}">${tr('rentIn')}</button>
+      <button type="button" class="s" data-rent-mode="out" aria-pressed="${rentMode === 'out'}">${tr('rentOut')}</button>
+    </div>`;
+
+  if (rentMode === 'in') {
+    return `${seg}
+      <div class="card">
+        <h2>${tr('addRentIn')}</h2>
+        <form id="rentInF">
+          <label>${tr('selectEvent')}</label><select name="event_id" required>${evOpts}</select>
+          <div class="r">
+            <div><label>${tr('itemName')}</label>${field('item_name', tr('itemName'), 'text', '')}</div>
+            <div><label>${tr('qty')}</label>${field('quantity', '1', 'number', '1', 'required min="1"')}</div>
+          </div>
+          <div class="r">
+            <div><label>${tr('supplier')}</label>${field('supplier_name', tr('supplier'), 'text', '', '')}</div>
+            <div><label>${tr('supplierPhone')}</label>${field('supplier_phone', '09...', 'tel', '', '')}</div>
+          </div>
+          <label>${tr('cost')}</label>${field('cost', '0', 'number', '', 'required min="0"')}
+          <button type="submit">${tr('addRentIn')}</button>
+        </form>
+      </div>
+      ${(db.rentalsIn || []).length ? db.rentalsIn.map((r) => {
+        const ev = db.events.find((e) => e.id === r.event_id);
+        return `<div class="card r" style="justify-content:space-between">
+          <div>
+            <strong>${esc(r.item_name)} × ${r.quantity}</strong> · <span class="badge warn">${fmt(r.cost)} ${tr('birr')}</span>
+            <div class="muted">${esc(ev?.client || '')} | ${esc(r.supplier_name || '')} ${esc(r.supplier_phone || '')}</div>
+          </div>
+          <button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-rin="${esc(r.id)}">×</button>
+        </div>`;
+      }).join('') : `<div class="card muted">${tr('noRentals')}</div>`}`;
+  }
+
+  return `${seg}
+    <div class="card">
+      <h2>${tr('addRentOut')}</h2>
+      <form id="rentOutF">
+        <label>${tr('selectItem')}</label><select name="item_id" required>${itOpts}</select>
+        <div class="r">
+          <div><label>${tr('qty')}</label>${field('quantity', '1', 'number', '1', 'required min="1"')}</div>
+          <div><label>${tr('unitPrice')}</label>${field('price', '0', 'number', '', 'required min="0"')}</div>
+        </div>
+        <div class="r">
+          <div><label>${tr('renter')}</label>${field('renter_name', tr('renter'), 'text', '')}</div>
+          <div><label>${tr('renterPhone')}</label>${field('renter_phone', '09...', 'tel', '', '')}</div>
+        </div>
+        <div class="r">
+          <div><label>${tr('start')}</label>${field('start_date', '', 'date', new Date().toISOString().slice(0, 10))}</div>
+          <div><label>${tr('end')}</label>${field('end_date', '', 'date', new Date().toISOString().slice(0, 10))}</div>
+        </div>
+        <button type="submit">${tr('addRentOut')}</button>
+      </form>
+    </div>
+    ${(db.rentalsOut || []).length ? db.rentalsOut.map((r) => {
+      const it = getItem(r.item_id);
+      return `<div class="card r" style="justify-content:space-between">
+        <div>
+          <strong>${esc(it?.name || r.item_id)} × ${r.quantity}</strong> · <span class="badge">${fmt(r.price)} ${tr('birr')}</span>
+          <div class="muted">${esc(r.renter_name)} ${esc(r.renter_phone || '')} | ${esc(r.start_date)} → ${esc(r.end_date)}</div>
+          <label class="chk-toggle" style="margin-top:4px"><input type="checkbox" data-rout-ret="${esc(r.id)}" ${r.returned ? 'checked' : ''}> ${tr('returnedFlag')}</label>
+        </div>
+        <button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-rout="${esc(r.id)}">×</button>
+      </div>`;
+    }).join('') : `<div class="card muted">${tr('noRentals')}</div>`}`;
 }
 
 function renderCalendar() {
@@ -669,13 +909,8 @@ function renderCalendar() {
   const todayStr = new Date().toISOString().slice(0, 10);
   const counts = {};
   db.events.forEach((e) => { if (e.date) counts[e.date] = (counts[e.date] || 0) + 1; });
-
   const nowMs = Date.parse(todayStr);
-  const next30 = db.events.filter((e) => {
-    const ms = Date.parse(e.date);
-    return ms >= nowMs && ms <= nowMs + 30 * 86400000;
-  }).length;
-
+  const next30 = db.events.filter((e) => { const ms = Date.parse(e.date); return ms >= nowMs && ms <= nowMs + 30 * 86400000; }).length;
   const dow = lang === 'en' ? DOW_EN : DOW_AM;
   const mName = lang === 'en' ? MONTHS_EN[calMonth] : MONTHS_AM[calMonth];
   const cells = [];
@@ -686,7 +921,6 @@ function renderCalendar() {
     const cls = ['cal-day', ds === todayStr ? 'today' : '', ds === calSelected ? 'selected' : '', c ? 'booked' : ''].filter(Boolean).join(' ');
     cells.push(`<button type="button" class="${cls}" data-cal-day="${ds}">${d}${c ? `<span class="cal-dot">${c}</span>` : ''}</button>`);
   }
-
   const dayEvents = db.events.filter((e) => e.date === calSelected).sort((a, b) => a.start.localeCompare(b.start));
   return `
     <div class="card">
@@ -696,10 +930,7 @@ function renderCalendar() {
         <button type="button" class="s" data-cal-today>${tr('today')}</button>
         <button type="button" class="s" data-cal-next>▶</button>
       </div>
-      <div class="cal-grid">
-        ${dow.map((x) => `<div class="cal-dow">${x}</div>`).join('')}
-        ${cells.join('')}
-      </div>
+      <div class="cal-grid">${dow.map((x) => `<div class="cal-dow">${x}</div>`).join('')}${cells.join('')}</div>
       <div class="muted" style="margin-top:8px">${tr('next30')}: <strong>${next30}</strong></div>
     </div>
     <h3>${esc(calSelected)}</h3>
@@ -725,11 +956,15 @@ function renderChecklist(evId) {
         <span class="badge ${loadedCount < itemIds.length ? 'warn' : ''}">${tr('chkSummary')}: ${loadedCount}/${itemIds.length}</span>
         <span class="badge ${retCount < itemIds.length ? 'gold' : ''}">${tr('chkRetSummary')}: ${retCount}/${itemIds.length}</span>
       </div>
+      <form id="timeF" data-ev="${esc(e.id)}" data-type="${esc(e.type)}" class="r" style="margin-top:8px">
+        ${field('actual_minutes', tr('setupTime'), 'number', '', 'required min="1"')}
+        <button type="submit" style="flex:0 0 auto;width:auto">${tr('logTime')}</button>
+      </form>
     </div>
     ${itemIds.length ? itemIds.map((id) => {
       const it = getItem(id);
       const q = e.qty[id];
-      const c = db.checklist[chkKey(e.id, id)] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '' };
+      const c = db.checklist[chkKey(e.id, id)] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '', photo: '' };
       const miss = !c.loaded || !c.returned;
       return `
         <div class="chk-row ${miss ? 'miss' : ''}">
@@ -746,6 +981,9 @@ function renderChecklist(evId) {
             <div><label>${tr('lost')}</label><input type="number" min="0" value="${c.lost || ''}" placeholder="0" data-chk-num="lost" data-ev="${esc(e.id)}" data-it="${esc(id)}"></div>
           </div>
           <input type="text" value="${esc(c.note || '')}" placeholder="${esc(tr('chkNote'))}" data-chk-note data-ev="${esc(e.id)}" data-it="${esc(id)}">
+          <label>${tr('dmgPhoto')}</label>
+          <input type="file" accept="image/*" data-chk-photo data-ev="${esc(e.id)}" data-it="${esc(id)}">
+          ${c.photo ? `<img class="dmg-thumb" src="${c.photo}" alt="damage">` : ''}
         </div>`;
     }).join('') : `<div class="card muted">${tr('noItems')}</div>`}
   `;
@@ -758,31 +996,18 @@ function renderItems() {
     <div class="card">
       <h2>${editIt ? tr('editItem') : tr('addItem')}</h2>
       <form id="itemF" data-id="${esc(editIt?.id || '')}">
-        <label>${tr('itemName')}</label>
-        ${field('name', tr('itemName'), 'text', editIt?.name || '')}
+        <label>${tr('itemName')}</label>${field('name', tr('itemName'), 'text', editIt?.name || '')}
         <div class="r">
-          <div>
-            <label>${tr('category')}</label>
-            <select name="category">
-              ${CATEGORIES.map(([k, am, en]) => `<option value="${k}" ${(editIt?.category || 'chairs') === k ? 'selected' : ''}>${lang === 'en' ? en : am}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label>${tr('qty')}</label>
-            ${field('stock', '0', 'number', editIt ? editIt.stock : '', 'required min="0"')}
-          </div>
+          <div><label>${tr('category')}</label><select name="category">${CATEGORIES.map(([k, am, en]) => `<option value="${k}" ${(editIt?.category || 'chairs') === k ? 'selected' : ''}>${lang === 'en' ? en : am}</option>`).join('')}</select></div>
+          <div><label>${tr('qty')}</label>${field('stock', '0', 'number', editIt ? editIt.stock : '', 'required min="0"')}</div>
         </div>
-        <label>${tr('unitPrice')}</label>
-        ${field('price', '0', 'number', editIt ? editIt.price : '', 'required min="0" step="0.01"')}
-        <label>${tr('notes')}</label>
-        <textarea name="notes" placeholder="${esc(tr('notes'))}">${esc(editIt?.notes || '')}</textarea>
-        <label>${tr('photo')}</label>
-        <input type="file" id="itemPhoto" accept="image/*">
+        <label>${tr('unitPrice')}</label>${field('price', '0', 'number', editIt ? editIt.price : '', 'required min="0" step="0.01"')}
+        <label>${tr('notes')}</label><textarea name="notes" placeholder="${esc(tr('notes'))}">${esc(editIt?.notes || '')}</textarea>
+        <label>${tr('photo')}</label><input type="file" id="itemPhoto" accept="image/*">
         <button type="submit">${tr('saveItem')}</button>
         ${editIt ? `<div class="r"><button type="button" class="s" data-cancel-item>${tr('cancel')}</button><button type="button" class="d" data-del-item="${esc(editIt.id)}">${tr('deleteItem')}</button></div>` : ''}
       </form>
     </div>` : '';
-
   const list = db.items.length ? db.items.map((i) => `
     <article class="card item-row">
       ${i.photo ? `<img class="thumb" src="${i.photo}" alt="">` : `<div class="thumb"></div>`}
@@ -797,22 +1022,11 @@ function renderItems() {
 }
 
 function renderTeam() {
-  if (!HAS_SB) return `<div class="card"><h2>${tr('teamTitle')}</h2><p class="badge gold">Local Mode</p><p class="muted">${tr('localMode')}</p></div>`;
+  if (!HAS_SB) return `<div class="card"><h2>${tr('teamTitle')}</h2><p class="badge gold">Local Mode</p></div>`;
   if (!profile) {
-    return `
-      <div class="card">
-        <h2>${tr('createBiz')}</h2>
-        <form id="bizF">
-          <label>${tr('bizName')}</label>
-          ${field('bizName', 'Das Decor Addis', 'text', '')}
-          <button type="submit">${tr('createBiz')}</button>
-        </form>
-        <button type="button" class="s" id="logoutBtn">${tr('logout')}</button>
-      </div>`;
+    return `<div class="card"><h2>${tr('createBiz')}</h2><form id="bizF"><label>${tr('bizName')}</label>${field('bizName', 'Das Decor Addis', 'text', '')}<button type="submit">${tr('createBiz')}</button></form><button type="button" class="s" id="logoutBtn">${tr('logout')}</button></div>`;
   }
-  if (profile.status !== 'approved') {
-    return `<div class="card"><h2>${tr('pendingMsg')}</h2><button type="button" class="s" id="logoutBtn">${tr('logout')}</button></div>`;
-  }
+  if (profile.status !== 'approved') return `<div class="card"><h2>${tr('pendingMsg')}</h2><button type="button" class="s" id="logoutBtn">${tr('logout')}</button></div>`;
   return `
     <div class="card">
       <h2>${tr('teamTitle')}</h2>
@@ -822,15 +1036,8 @@ function renderTeam() {
     </div>
     ${isOwner() ? teamProfiles.map((p) => `
       <div class="card r" style="justify-content:space-between">
-        <div>
-          <strong>${esc(p.name || p.email || p.phone)}</strong><br>
-          <span class="badge ${p.status === 'pending' ? 'gold' : p.status === 'suspended' ? 'warn' : ''}">${esc(p.role)} · ${esc(p.status)}</span>
-        </div>
-        ${p.id !== profile.id ? `
-          <div class="r" style="flex:0 0 auto">
-            ${p.status !== 'approved' ? `<button type="button" class="s" data-approve="${esc(p.id)}">${tr('approve')}</button>` : ''}
-            ${p.status !== 'suspended' ? `<button type="button" class="d" data-suspend="${esc(p.id)}">${tr('suspend')}</button>` : ''}
-          </div>` : ''}
+        <div><strong>${esc(p.name || p.email || p.phone)}</strong><br><span class="badge ${p.status === 'pending' ? 'gold' : p.status === 'suspended' ? 'warn' : ''}">${esc(p.role)} · ${esc(p.status)}</span></div>
+        ${p.id !== profile.id ? `<div class="r" style="flex:0 0 auto">${p.status !== 'approved' ? `<button type="button" class="s" data-approve="${esc(p.id)}">${tr('approve')}</button>` : ''}${p.status !== 'suspended' ? `<button type="button" class="d" data-suspend="${esc(p.id)}">${tr('suspend')}</button>` : ''}</div>` : ''}
       </div>`).join('') : ''}`;
 }
 
@@ -838,16 +1045,8 @@ function renderMore() {
   return `
     <div class="card">
       <h2>${tr('zonesTitle')}</h2>
-      ${db.zones.map((z) => `
-        <div class="r" style="margin-bottom:4px">
-          <span>${esc(z.name)} — <strong>${fmt(z.price)} ${tr('birr')}</strong></span>
-          <button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-zone="${esc(z.id)}">×</button>
-        </div>`).join('')}
-      <form id="zoneF" class="r" style="margin-top:8px">
-        ${field('zname', tr('zoneName'), 'text', '')}
-        ${field('zprice', tr('zonePrice'), 'number', '', 'required min="0"')}
-        <button type="submit" style="flex:0 0 auto;width:auto">${tr('addZone')}</button>
-      </form>
+      ${db.zones.map((z) => `<div class="r" style="margin-bottom:4px"><span>${esc(z.name)} — <strong>${fmt(z.price)} ${tr('birr')}</strong></span><button type="button" class="d" style="flex:0 0 auto;width:auto;padding:6px 10px" data-del-zone="${esc(z.id)}">×</button></div>`).join('')}
+      <form id="zoneF" class="r" style="margin-top:8px">${field('zname', tr('zoneName'), 'text', '')}${field('zprice', tr('zonePrice'), 'number', '', 'required min="0"')}<button type="submit" style="flex:0 0 auto;width:auto">${tr('addZone')}</button></form>
     </div>
     <div class="card">
       <h2>${tr('backup')}</h2>
@@ -862,28 +1061,22 @@ function render() {
   $('#subTitle').textContent = tr('sub');
   $('#langBtn').textContent = lang === 'am' ? 'EN' : 'አማ';
   updateSyncBadge();
-
-  if (HAS_SB && !auth?.access_token) {
-    $('#n').innerHTML = '';
-    renderAuthScreen();
-    return;
-  }
+  if (HAS_SB && !auth?.access_token) { $('#n').innerHTML = ''; renderAuthScreen(); return; }
+  if (HAS_SB && auth?.access_token && !profile) { $('#n').innerHTML = ''; $('#m').innerHTML = renderTeam(); return; }
   renderNav();
   const m = $('#m');
   if (activeChecklistEventId) m.innerHTML = renderChecklist(activeChecklistEventId);
+  else if (activePaymentsEventId) m.innerHTML = renderPayments(activePaymentsEventId);
   else if (tab === 'events') m.innerHTML = renderEvents();
   else if (tab === 'cal') m.innerHTML = renderCalendar();
   else if (tab === 'items') m.innerHTML = renderItems();
+  else if (tab === 'rent') m.innerHTML = renderRentals();
   else if (tab === 'team') m.innerHTML = renderTeam();
   else m.innerHTML = renderMore();
 }
 
 function openEventForm(e = null) {
-  const ev = e || {
-    id: '', type: 'wedding', client: '', phone: '', channel: 'telegram',
-    venue: '', address: '', date: calSelected || new Date().toISOString().slice(0, 10),
-    start: '09:00', end: '17:00', transport: 0, labor: 0, discount: 0, paid: 0, qty: {}
-  };
+  const ev = e || { id: '', type: 'wedding', client: '', phone: '', channel: 'telegram', venue: '', address: '', date: calSelected || new Date().toISOString().slice(0, 10), start: '09:00', end: '17:00', transport: 0, labor: 0, discount: 0, qty: {} };
   $('#m').innerHTML = `
     <div class="card">
       <h2>${ev.id ? tr('edit') : tr('newEvent')}</h2>
@@ -902,21 +1095,14 @@ function openEventForm(e = null) {
           <div><label>${tr('end')}</label>${field('end', tr('end'), 'time', ev.end, 'required data-price-input')}</div>
         </div>
         <h3>${tr('selectItems')}</h3>
-        ${db.items.length ? db.items.map((i) => `
-          <div class="qty-row">
-            <span>${esc(i.name)} <small class="muted">(${fmt(i.price)} ${tr('birr')} / ${i.stock})</small></span>
-            <input name="q_${esc(i.id)}" type="number" min="0" value="${ev.qty?.[i.id] || ''}" placeholder="0" data-price-input>
-          </div>`).join('') : `<p class="muted">${tr('noItems')}</p>`}
+        ${db.items.length ? db.items.map((i) => `<div class="qty-row"><span>${esc(i.name)} <small class="muted">(${fmt(i.price)} / ${i.stock})</small></span><input name="q_${esc(i.id)}" type="number" min="0" value="${ev.qty?.[i.id] || ''}" placeholder="0" data-price-input></div>`).join('') : `<p class="muted">${tr('noItems')}</p>`}
         <h3>${tr('pricing')}</h3>
         <div class="zones">${db.zones.map((z) => `<button type="button" class="s" data-zone-price="${z.price}">${esc(z.name)}: ${fmt(z.price)}</button>`).join('')}</div>
         <div class="r">
           <div><label>${tr('transport')}</label>${field('transport', '0', 'number', ev.transport || '', 'min="0" data-price-input')}</div>
           <div><label>${tr('labor')}</label>${field('labor', '0', 'number', ev.labor || '', 'min="0" data-price-input')}</div>
         </div>
-        <div class="r">
-          <div><label>${tr('discount')}</label>${field('discount', '0', 'number', ev.discount || '', 'min="0" data-price-input')}</div>
-          <div><label>${tr('paid')}</label>${field('paid', '0', 'number', ev.paid || '', 'min="0" data-price-input')}</div>
-        </div>
+        <label>${tr('discount')}</label>${field('discount', '0', 'number', ev.discount || '', 'min="0" data-price-input')}
         <div class="total-box" id="pricePreview"></div>
         <div id="liveWarn"></div>
         <button type="submit">${tr('saveEvent')}</button>
@@ -930,28 +1116,15 @@ function openEventForm(e = null) {
 }
 
 function updatePricePreview() {
-  const f = $('#eventF');
-  const box = $('#pricePreview');
-  if (!f || !box) return;
+  const f = $('#eventF'); const box = $('#pricePreview'); if (!f || !box) return;
   const fd = new FormData(f);
-  const qty = {};
-  db.items.forEach((i) => { const q = num(fd.get('q_' + i.id)); if (q > 0) qty[i.id] = q; });
-  const sub = calcItemsSubtotal(qty);
-  const trp = num(fd.get('transport'));
-  const lab = num(fd.get('labor'));
-  const dis = num(fd.get('discount'));
-  const paid = num(fd.get('paid'));
+  const qty = {}; db.items.forEach((i) => { const q = num(fd.get('q_' + i.id)); if (q > 0) qty[i.id] = q; });
+  const sub = calcItemsSubtotal(qty), trp = num(fd.get('transport')), lab = num(fd.get('labor')), dis = num(fd.get('discount'));
   const tot = Math.max(0, sub + trp + lab - dis);
-  const bal = Math.max(0, tot - paid);
-  box.innerHTML = `
-    <div>${tr('itemsSubtotal')}: ${fmt(sub)} ${tr('birr')}</div>
-    <div>${tr('transport')}: +${fmt(trp)} | ${tr('labor')}: +${fmt(lab)} | ${tr('discount')}: -${fmt(dis)}</div>
-    <div class="big">${tr('total')}: ${fmt(tot)} ${tr('birr')}</div>
-    <div>${tr('balance')}: <strong>${fmt(bal)} ${tr('birr')}</strong></div>`;
+  box.innerHTML = `<div>${tr('itemsSubtotal')}: ${fmt(sub)} | ${tr('transport')}: +${fmt(trp)} | ${tr('labor')}: +${fmt(lab)} | ${tr('discount')}: -${fmt(dis)}</div><div class="big">${tr('total')}: ${fmt(tot)} ${tr('birr')}</div>`;
   const tempEv = { id: f.dataset.id || '__tmp__', date: fd.get('date'), start: fd.get('start'), end: fd.get('end'), qty };
   const others = db.events.filter((x) => x.id !== f.dataset.id);
-  const w = shortages(tempEv, [...others, tempEv]);
-  $('#liveWarn').innerHTML = w.map((s) => `<div class="w">⚠ ${esc(s)}</div>`).join('');
+  $('#liveWarn').innerHTML = shortages(tempEv, [...others, tempEv]).map((s) => `<div class="w">⚠ ${esc(s)}</div>`).join('');
 }
 
 // Listeners
@@ -963,12 +1136,12 @@ document.addEventListener('input', async (ev) => {
   if (t.matches('[data-price-input]')) updatePricePreview();
   else if (t.matches('[data-chk-num]')) {
     const k = chkKey(t.dataset.ev, t.dataset.it);
-    db.checklist[k] = { ...(db.checklist[k] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '' }), [t.dataset.chkNum]: num(t.value) };
+    db.checklist[k] = { ...(db.checklist[k] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '', photo: '' }), [t.dataset.chkNum]: num(t.value) };
     queueSync('checklist_upsert', k, { event_id: t.dataset.ev, item_id: t.dataset.it, ...db.checklist[k] });
     await persist();
   } else if (t.matches('[data-chk-note]')) {
     const k = chkKey(t.dataset.ev, t.dataset.it);
-    db.checklist[k] = { ...(db.checklist[k] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '' }), note: t.value };
+    db.checklist[k] = { ...(db.checklist[k] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '', photo: '' }), note: t.value };
     queueSync('checklist_upsert', k, { event_id: t.dataset.ev, item_id: t.dataset.it, ...db.checklist[k] });
     await persist();
   }
@@ -978,123 +1151,87 @@ document.addEventListener('change', async (ev) => {
   const t = ev.target;
   if (t.matches('[data-chk-toggle]')) {
     const k = chkKey(t.dataset.ev, t.dataset.it);
-    db.checklist[k] = { ...(db.checklist[k] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '' }), [t.dataset.chkToggle]: t.checked };
+    db.checklist[k] = { ...(db.checklist[k] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '', photo: '' }), [t.dataset.chkToggle]: t.checked };
     queueSync('checklist_upsert', k, { event_id: t.dataset.ev, item_id: t.dataset.it, ...db.checklist[k] });
-    await persist();
-    render();
-    flushSyncQueue();
-  } else if (t.id === 'itemPhoto' && t.files?.[0]) {
-    pendingPhoto = await compressPhoto(t.files[0]);
-    toast('✓');
-  } else if (t.id === 'imp' && t.files?.[0]) {
+    await persist(); render(); flushSyncQueue();
+  } else if (t.matches('[data-chk-photo]') && t.files?.[0]) {
+    const photo = await compressPhoto(t.files[0]);
+    const k = chkKey(t.dataset.ev, t.dataset.it);
+    db.checklist[k] = { ...(db.checklist[k] || { loaded: false, returned: false, damaged: 0, lost: 0, note: '', photo: '' }), photo };
+    queueSync('checklist_upsert', k, { event_id: t.dataset.ev, item_id: t.dataset.it, ...db.checklist[k] });
+    await persist(); toast('✓'); render(); flushSyncQueue();
+  } else if (t.matches('[data-rout-ret]')) {
+    const r = db.rentalsOut.find((x) => x.id === t.dataset.routRet);
+    if (r) { r.returned = t.checked; queueSync('rentout_upsert', r.id, r); await persist(); flushSyncQueue(); }
+  } else if (t.id === 'itemPhoto' && t.files?.[0]) { pendingPhoto = await compressPhoto(t.files[0]); toast('✓'); }
+  else if (t.id === 'imp' && t.files?.[0]) {
     try {
       const parsed = JSON.parse(await t.files[0].text());
       if (!Array.isArray(parsed.items) || !Array.isArray(parsed.events)) throw new Error('bad');
       db = {
-        items: parsed.items, events: parsed.events,
-        checklist: parsed.checklist || {},
+        items: parsed.items, events: parsed.events, checklist: parsed.checklist || {},
+        payments: parsed.payments || [], rentalsIn: parsed.rentalsIn || [], rentalsOut: parsed.rentalsOut || [],
+        timeLogs: parsed.timeLogs || [],
         zones: Array.isArray(parsed.zones) && parsed.zones.length ? parsed.zones : [...DEFAULT_ZONES],
         pendingSync: db.pendingSync || []
       };
-      await persist();
-      toast(tr('restored'));
-      tab = 'events';
-      render();
+      await persist(); toast(tr('restored')); tab = 'events'; render();
     } catch (_) { alert(tr('badFile')); }
   }
 });
 
 document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const f = ev.target;
-  const d = Object.fromEntries(new FormData(f));
+  const f = ev.target, d = Object.fromEntries(new FormData(f));
 
   if (f.id === 'authF') {
-    try {
-      const data = await sbFetch('/auth/v1/token?grant_type=password', {
-        method: 'POST', body: JSON.stringify({ email: d.email.trim(), password: d.password })
-      });
-      saveAuth(data);
-      await loadProfileAndData();
-      render();
-    } catch (e) { alert(e.message); }
+    try { const data = await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: d.email.trim(), password: d.password }) }); saveAuth(data); await loadProfileAndData(); render(); } catch (e) { alert(e.message); }
   } else if (f.id === 'bizF') {
     try {
-      const biz = await sbFetch('/rest/v1/businesses', {
-        method: 'POST', headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({ name: d.bizName.trim(), owner_id: auth.user.id })
-      });
-      await sbFetch('/rest/v1/profiles', {
-        method: 'POST',
-        body: JSON.stringify({
-          id: auth.user.id, email: auth.user.email, name: auth.user.email,
-          role: 'owner', status: 'approved', business_id: biz[0].id
-        })
-      });
-      await loadProfileAndData();
-      render();
+      const biz = await sbFetch('/rest/v1/businesses', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name: d.bizName.trim(), owner_id: auth.user.id }) });
+      await sbFetch('/rest/v1/profiles', { method: 'POST', body: JSON.stringify({ id: auth.user.id, email: auth.user.email, name: auth.user.email, role: 'owner', status: 'approved', business_id: biz[0].id }) });
+      tab = 'events'; await loadProfileAndData(); render();
     } catch (e) { alert(e.message); }
-  } else if (f.id === 'zoneF') {
-    db.zones.push({ id: uid(), name: d.zname.trim(), price: num(d.zprice) });
-    await persist();
-    render();
-  } else if (f.id === 'itemF') {
-    const id = f.dataset.id || uid();
-    const prev = getItem(id);
-    const obj = {
-      id, name: d.name.trim(), category: d.category || 'other',
-      stock: num(d.stock), price: num(d.price),
-      notes: (d.notes || '').trim(), photo: pendingPhoto || prev?.photo || ''
-    };
+  } else if (f.id === 'zoneF') { db.zones.push({ id: uid(), name: d.zname.trim(), price: num(d.zprice) }); await persist(); render(); }
+  else if (f.id === 'itemF') {
+    const id = f.dataset.id || uid(), prev = getItem(id);
+    const obj = { id, name: d.name.trim(), category: d.category || 'other', stock: num(d.stock), price: num(d.price), notes: (d.notes || '').trim(), photo: pendingPhoto || prev?.photo || '' };
     const idx = db.items.findIndex((i) => i.id === id);
     if (idx < 0) db.items.push(obj); else db.items[idx] = obj;
-    pendingPhoto = ''; editingItemId = '';
-    queueSync('item_upsert', id, obj);
-    await persist();
-    toast(tr('saved'));
-    render();
-    flushSyncQueue();
+    pendingPhoto = ''; editingItemId = ''; queueSync('item_upsert', id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
   } else if (f.id === 'eventF') {
-    const id = f.dataset.id || uid();
-    const qty = {};
+    const id = f.dataset.id || uid(), qty = {};
     db.items.forEach((i) => { const q = num(d['q_' + i.id]); if (q > 0) qty[i.id] = q; });
-    const obj = {
-      id, type: d.type || 'wedding', client: d.client.trim(), phone: (d.phone || '').trim(),
-      channel: d.channel || 'telegram', venue: d.venue.trim(), address: (d.address || '').trim(),
-      date: d.date, start: d.start, end: d.end,
-      transport: num(d.transport), labor: num(d.labor), discount: num(d.discount), paid: num(d.paid), qty
-    };
+    const obj = { id, type: d.type || 'wedding', client: d.client.trim(), phone: (d.phone || '').trim(), channel: d.channel || 'telegram', venue: d.venue.trim(), address: (d.address || '').trim(), date: d.date, start: d.start, end: d.end, transport: num(d.transport), labor: num(d.labor), discount: num(d.discount), qty };
     const idx = db.events.findIndex((e) => e.id === id);
     if (idx < 0) db.events.push(obj); else db.events[idx] = obj;
-    queueSync('event_upsert', id, obj);
-    await persist();
-    toast(tr('saved'));
-    tab = 'events';
-    render();
-    flushSyncQueue();
+    queueSync('event_upsert', id, obj); await persist(); toast(tr('saved')); tab = 'events'; render(); flushSyncQueue();
+  } else if (f.id === 'payF') {
+    const obj = { id: uid(), event_id: f.dataset.ev, amount: num(d.amount), paid_date: d.paid_date, note: (d.note || '').trim() };
+    db.payments.push(obj); queueSync('payment_upsert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
+  } else if (f.id === 'rentInF') {
+    const obj = { id: uid(), event_id: d.event_id, item_name: d.item_name.trim(), quantity: num(d.quantity), supplier_name: (d.supplier_name || '').trim(), supplier_phone: (d.supplier_phone || '').trim(), cost: num(d.cost) };
+    db.rentalsIn.push(obj); queueSync('rentin_upsert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
+  } else if (f.id === 'rentOutF') {
+    const obj = { id: uid(), item_id: d.item_id, quantity: num(d.quantity), renter_name: d.renter_name.trim(), renter_phone: (d.renter_phone || '').trim(), price: num(d.price), start_date: d.start_date, end_date: d.end_date, returned: false };
+    db.rentalsOut.push(obj); queueSync('rentout_upsert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
+  } else if (f.id === 'timeF') {
+    const obj = { id: uid(), event_id: f.dataset.ev, event_type: f.dataset.type, actual_minutes: num(d.actual_minutes) };
+    db.timeLogs.push(obj); queueSync('timelog_insert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
   }
 });
 
 document.addEventListener('click', async (ev) => {
-  const b = ev.target.closest('button');
-  if (!b) return;
+  const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset;
 
   if (b.id === 'langBtn') { lang = lang === 'am' ? 'en' : 'am'; localStorage.setItem(LANG_KEY, lang); render(); }
   else if (b.id === 'syncBtn') {
     if (!navigator.onLine) return toast(tr('offline'));
-    await flushSyncQueue();
-    try { await loadProfileAndData(); toast(tr('syncNow')); } catch (e) { console.warn(e); }
-    render();
+    await flushSyncQueue(); try { await loadProfileAndData(); toast(tr('syncNow')); } catch (e) { console.warn(e); } render();
   } else if (b.id === 'signupBtn') {
     const fd = Object.fromEntries(new FormData($('#authF')));
-    try {
-      await sbFetch('/auth/v1/signup', {
-        method: 'POST',
-        body: JSON.stringify({ email: fd.email.trim(), password: fd.password, data: { name: fd.name || '', invite: fd.invite || '' } })
-      });
-      toast('Account created!');
-    } catch (e) { alert(e.message); }
+    try { await sbFetch('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email: fd.email.trim(), password: fd.password, data: { name: fd.name || '', invite: fd.invite || '' } }) }); toast('Account created!'); } catch (e) { alert(e.message); }
   } else if (b.id === 'logoutBtn') { saveAuth(null); profile = null; render(); }
   else if (b.id === 'inviteBtn') {
     try {
@@ -1102,46 +1239,32 @@ document.addEventListener('click', async (ev) => {
       await sbFetch('/rest/v1/worker_invites', { method: 'POST', body: JSON.stringify({ token, business_id: profile.business_id, created_by: auth.user.id }) });
       shareText(`Das Decor Team Invite:\n${location.origin}${location.pathname}?invite=${token}`);
     } catch (e) { alert(e.message); }
-  } else if (d.approve) {
-    try { await sbFetch(`/rest/v1/profiles?id=eq.${d.approve}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved', role: 'worker' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); }
-  } else if (d.suspend) {
-    try { await sbFetch(`/rest/v1/profiles?id=eq.${d.suspend}`, { method: 'PATCH', body: JSON.stringify({ status: 'suspended' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); }
-  } else if (d.tab) { tab = d.tab; activeChecklistEventId = ''; editingItemId = ''; pendingPhoto = ''; render(); }
+  } else if (d.approve) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.approve}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved', role: 'worker' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
+  else if (d.suspend) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.suspend}`, { method: 'PATCH', body: JSON.stringify({ status: 'suspended' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
+  else if (d.tab) { tab = d.tab; activeChecklistEventId = ''; activePaymentsEventId = ''; editingItemId = ''; pendingPhoto = ''; render(); }
+  else if (d.rentMode) { rentMode = d.rentMode; render(); }
   else if (d.calPrev !== undefined) { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } render(); }
   else if (d.calNext !== undefined) { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } render(); }
   else if (d.calToday !== undefined) { const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth(); calSelected = now.toISOString().slice(0, 10); render(); }
   else if (d.calDay) { calSelected = d.calDay; render(); }
-  else if (d.chk) { activeChecklistEventId = d.chk; render(); }
+  else if (d.chk) { activeChecklistEventId = d.chk; activePaymentsEventId = ''; render(); }
   else if ('chkBack' in d) { activeChecklistEventId = ''; render(); }
+  else if (d.pay) { activePaymentsEventId = d.pay; activeChecklistEventId = ''; render(); }
+  else if ('payBack' in d) { activePaymentsEventId = ''; render(); }
+  else if (d.delPay) { if (confirm(tr('confirmDel'))) { db.payments = db.payments.filter((p) => p.id !== d.delPay); queueSync('payment_delete', d.delPay, null); await persist(); render(); flushSyncQueue(); } }
+  else if (d.delRin) { if (confirm(tr('confirmDel'))) { db.rentalsIn = db.rentalsIn.filter((r) => r.id !== d.delRin); queueSync('rentin_delete', d.delRin, null); await persist(); render(); flushSyncQueue(); } }
+  else if (d.delRout) { if (confirm(tr('confirmDel'))) { db.rentalsOut = db.rentalsOut.filter((r) => r.id !== d.delRout); queueSync('rentout_delete', d.delRout, null); await persist(); render(); flushSyncQueue(); } }
   else if ('new' in d) openEventForm();
   else if (d.open) openEventForm(db.events.find((e) => e.id === d.open));
   else if ('cancelEv' in d) render();
-  else if (d.delEv) {
-    if (confirm(tr('confirmDel'))) {
-      db.events = db.events.filter((e) => e.id !== d.delEv);
-      queueSync('event_delete', d.delEv, null);
-      await persist();
-      render();
-      flushSyncQueue();
-    }
-  } else if (d.editItem) { editingItemId = d.editItem; pendingPhoto = ''; render(); scrollTo(0, 0); }
+  else if (d.delEv) { if (confirm(tr('confirmDel'))) { db.events = db.events.filter((e) => e.id !== d.delEv); queueSync('event_delete', d.delEv, null); await persist(); render(); flushSyncQueue(); } }
+  else if (d.editItem) { editingItemId = d.editItem; pendingPhoto = ''; render(); scrollTo(0, 0); }
   else if ('cancelItem' in d) { editingItemId = ''; pendingPhoto = ''; render(); }
-  else if (d.delItem) {
-    if (confirm(tr('confirmDel'))) {
-      db.items = db.items.filter((i) => i.id !== d.delItem);
-      db.events.forEach((e) => { if (e.qty) delete e.qty[d.delItem]; });
-      queueSync('item_delete', d.delItem, null);
-      editingItemId = '';
-      await persist();
-      render();
-      flushSyncQueue();
-    }
-  } else if (d.zonePrice !== undefined) {
-    const inp = $('#eventF input[name="transport"]');
-    if (inp) { inp.value = d.zonePrice; updatePricePreview(); }
-  } else if (d.delZone) { db.zones = db.zones.filter((z) => z.id !== d.delZone); await persist(); render(); }
+  else if (d.delItem) { if (confirm(tr('confirmDel'))) { db.items = db.items.filter((i) => i.id !== d.delItem); db.events.forEach((e) => { if (e.qty) delete e.qty[d.delItem]; }); queueSync('item_delete', d.delItem, null); editingItemId = ''; await persist(); render(); flushSyncQueue(); } }
+  else if (d.zonePrice !== undefined) { const inp = $('#eventF input[name="transport"]'); if (inp) { inp.value = d.zonePrice; updatePricePreview(); } }
+  else if (d.delZone) { db.zones = db.zones.filter((z) => z.id !== d.delZone); await persist(); render(); }
   else if (d.crew) { const e = db.events.find((x) => x.id === d.crew); if (e) shareText(crewText(e)); }
-  else if (d.quote) { const e = db.events.find((x) => x.id === d.quote); if (e) shareText(quoteText(e)); }
+  else if (d.quoteImg) { const e = db.events.find((x) => x.id === d.quoteImg); if (e) shareQuoteImage(e); }
   else if ('export' in d) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
@@ -1153,12 +1276,12 @@ document.addEventListener('click', async (ev) => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 (async () => {
-  const saved = await idbGet(STORE_KEY) || await idbGet('dasdecor_v2');
+  const saved = await idbGet(STORE_KEY) || await idbGet('dasdecor_v3');
   if (saved && Array.isArray(saved.items) && Array.isArray(saved.events)) {
     db = {
-      items: saved.items,
-      events: saved.events,
-      checklist: saved.checklist || {},
+      items: saved.items, events: saved.events, checklist: saved.checklist || {},
+      payments: saved.payments || [], rentalsIn: saved.rentalsIn || [], rentalsOut: saved.rentalsOut || [],
+      timeLogs: saved.timeLogs || [],
       zones: Array.isArray(saved.zones) && saved.zones.length ? saved.zones : [...DEFAULT_ZONES],
       pendingSync: Array.isArray(saved.pendingSync) ? saved.pendingSync : []
     };
