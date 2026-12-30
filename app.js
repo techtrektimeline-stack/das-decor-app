@@ -752,6 +752,7 @@ async function loadProfileAndData() {
   (evItems || []).forEach((ei) => { qtyByEvent[ei.event_id] = qtyByEvent[ei.event_id] || {}; qtyByEvent[ei.event_id][ei.item_id] = ei.quantity; });
 
   db.items = (items || []).map((i) => ({ id: i.id, name: i.name, category: i.category, stock: i.total_quantity, price: priceMap[i.id] || 0, notes: i.notes || '', photo: i.photo_url || '' }));
+  const prevEvMap = Object.fromEntries((db.events || []).map((x) => [x.id, x]));
   db.events = (events || []).map((e) => {
     const f = finMap[e.id] || {};
     return {
@@ -759,7 +760,8 @@ async function loadProfileAndData() {
       venue: e.venue, address: e.address || '', phone2: e.phone2 || '', confirmed: !!e.confirmed, date: e.event_date,
       start: String(e.start_time || '').slice(0, 5), end: String(e.end_time || '').slice(0, 5),
       transport: Number(f.transport_cost || 0), labor: Number(f.labor_cost || 0), discount: Number(f.discount || 0),
-      qty: qtyByEvent[e.id] || {}
+      qty: qtyByEvent[e.id] || {},
+      design_png: prevEvMap[e.id]?.design_png || ''
     };
   });
   const nextChk = { ...db.checklist };
@@ -1475,7 +1477,8 @@ document.addEventListener('submit', async (ev) => {
   } else if (f.id === 'eventF') {
     const id = f.dataset.id || uid(), qty = {};
     db.items.forEach((i) => { const q = num(d['q_' + i.id]); if (q > 0) qty[i.id] = q; });
-    const obj = { id, type: d.type || 'wedding', client: d.client.trim(), phone: (d.phone || '').trim(), phone2: (d.phone2 || '').trim(), confirmed: d.confirmed === 'on', channel: d.channel || 'telegram', venue: d.venue.trim(), address: (d.address || '').trim(), date: d.date, start: d.start, end: d.end, transport: num(d.transport), labor: num(d.labor), discount: num(d.discount), qty };
+    const prevEv = db.events.find((x) => x.id === id);
+    const obj = { id, type: d.type || 'wedding', client: d.client.trim(), phone: (d.phone || '').trim(), phone2: (d.phone2 || '').trim(), confirmed: d.confirmed === 'on', channel: d.channel || 'telegram', venue: d.venue.trim(), address: (d.address || '').trim(), date: d.date, start: d.start, end: d.end, transport: num(d.transport), labor: num(d.labor), discount: num(d.discount), qty, design_png: d.design_png !== undefined ? d.design_png : (prevEv?.design_png || '') };
     const idx = db.events.findIndex((e) => e.id === id);
     if (idx < 0) db.events.push(obj); else db.events[idx] = obj;
     queueSync('event_upsert', id, obj); await persist(); toast(tr('saved')); tab = 'events'; render(); flushSyncQueue();

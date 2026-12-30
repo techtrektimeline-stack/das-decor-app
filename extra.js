@@ -30,6 +30,11 @@ openEventForm = function (e = null) {
   f.phone.insertAdjacentHTML('afterend', `<label>ተጨማሪ ስልክ (አማራጭ)</label><input name="phone2" type="tel" value="${esc(e?.phone2)}">`);
   addEthPicker(f.date);
   db.items.forEach((i) => { if (i.photo) f['q_' + i.id]?.parentElement.insertAdjacentHTML('afterbegin', `<img class="thumb" src="${esc(i.photo)}" alt="">`); });
+  const dp = e?.design_png || '';
+  f.insertAdjacentHTML('beforeend', `<input type="hidden" name="design_png" value="${esc(dp)}">`);
+  if (dp) {
+    f.querySelector('[type=submit]').insertAdjacentHTML('beforebegin', `<div id="evDesignBox" class="card" style="padding:8px"><div class="muted">የተያያዘ ዲዛይን (Floor Plan)</div><img class="room-preview" src="${dp}" alt="design"><button type="button" class="d" style="margin-top:4px" id="rmDesignBtn">ዲዛይኑን አንሳ</button></div>`);
+  }
   f.querySelector('[type=submit]').insertAdjacentHTML('beforebegin', `<label class="chk-toggle"><input type="checkbox" name="confirmed" ${e?.confirmed ? 'checked' : ''}> ተስማምተናል (ለሰራተኞች ይታይ)</label>`);
 };
 
@@ -38,7 +43,8 @@ eventCardHTML = function (e) {
   const rented = db.rented ? db.rented.filter((r) => r.event_id === e.id) : [];
   const extra = (e.phone2 && isOwner() ? `<div class="muted">${esc(e.phone2)}</div>` : '') +
     (rented.length ? `<div class="muted">የተከራዩ፦ ${rented.map((r) => `${esc(r.item_name)} × ${r.quantity}`).join('፣ ')}</div>` : '') +
-    (isOwner() && !e.confirmed ? '<div class="info">ገና ያልተረጋገጠ</div>' : '');
+    (isOwner() && !e.confirmed ? '<div class="info">ገና ያልተረጋገጠ</div>' : '') +
+    (e.design_png ? `<div style="margin-top:6px"><img class="dmg-thumb" src="${e.design_png}" alt="design"><div><button type="button" class="s" style="width:auto;padding:5px 9px;font-size:12px" data-share-ev-design="${esc(e.id)}">ዲዛይን አጋራ (PNG)</button></div></div>` : '');
   return baseCard(e).replace(/<\/article>\s*$/, extra + '</article>');
 };
 
@@ -65,6 +71,24 @@ window.addEventListener('online', () => { if (profile && !isOwner()) loadRented(
 document.addEventListener('click', async (ev) => {
   const id = ev.target.closest('button')?.id;
   try {
+    const btn = ev.target.closest('button');
+    if (btn?.id === 'rmDesignBtn') {
+      const inp = $('#eventF input[name="design_png"]'); if (inp) inp.value = '';
+      $('#evDesignBox')?.remove();
+      return;
+    } else if (btn?.dataset?.shareEvDesign) {
+      const e = db.events.find((x) => x.id === btn.dataset.shareEvDesign);
+      if (e?.design_png) {
+        const res = await fetch(e.design_png);
+        const blob = await res.blob();
+        const file = new File([blob], `das-decor-design-${e.date || 'event'}.png`, { type: blob.type || 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: 'Das Decor Design' }); return; } catch (_) {}
+        }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+      }
+      return;
+    }
     if (id === 'codeBtn') {
       const code = await sbFetch('/rest/v1/rpc/create_worker_code', { method: 'POST', body: '{}' });
       $('#codeOut').textContent = `${code} (ለ5 ደቂቃ፣ አንድ ጊዜ ብቻ)`;
@@ -80,8 +104,10 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('click', (ev) => {
   if (ev.target.id !== 'applyDesignBtn' || !designState.plan) return;
   ev.stopImmediatePropagation();
+  let designPng = '';
+  try { const c = $('#designCanvas'); if (c) designPng = c.toDataURL('image/png'); } catch (_) {}
   tab = 'events'; render();
-  openEventForm();
+  openEventForm(designPng ? { id: '', type: 'wedding', client: '', phone: '', phone2: '', channel: 'telegram', venue: '', address: '', date: calSelected || new Date().toISOString().slice(0, 10), start: '09:00', end: '17:00', transport: 0, labor: 0, discount: 0, confirmed: false, qty: {}, design_png: designPng } : null);
   Object.entries(designState.plan.qtyMap).forEach(([id, q]) => { const inp = $('#eventF')['q_' + id]; if (inp) inp.value = q; });
   updatePricePreview();
 }, true);
