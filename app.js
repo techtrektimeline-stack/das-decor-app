@@ -799,7 +799,7 @@ function eventCardHTML(e) {
         <span class="muted" style="text-align:right">${esc(e.date)}<br><small>${esc(toEthDate(e.date))}</small></span>
       </div>
       <div class="muted">${esc(e.start)} - ${esc(e.end)} | ${esc(e.venue)}${e.address ? ' (' + esc(e.address) + ')' : ''}</div>
-      ${owner && e.phone ? `<div class="muted">${esc(e.phone)} · ${esc(labelOf(CHANNELS, e.channel))}</div>` : ''}
+      ${owner && e.phone ? `<div class="phone-row"><span>${esc(e.phone)} <small class="muted">· ${esc(labelOf(CHANNELS, e.channel))}</small></span><span class="phone-actions"><a class="phone-btn" href="tel:${esc(e.phone.replace(/\s+/g, ''))}">📞 ${lang === 'en' ? 'Call' : 'ደውል'}</a><a class="phone-btn sms" href="sms:${esc(e.phone.replace(/\s+/g, ''))}">💬 SMS</a></span></div>` : ''}
       ${est ? `<div class="muted">${tr('estRange')}: <strong>${esc(est)}</strong></div>` : ''}
       ${itemIds.length ? `<div class="muted">${tr('chkSummary')}: ${loadedCount}/${itemIds.length} · ${tr('chkRetSummary')}: ${retCount}/${itemIds.length}${dmgCount ? ` · <span class="badge warn">${tr('damaged')}/${tr('lost')}: ${dmgCount}</span>` : ''}</div>` : ''}
       ${owner ? `
@@ -1053,9 +1053,18 @@ function renderCalendar() {
         <button type="button" class="s" data-cal-next>▶</button>
       </div>
       <div class="cal-grid">${dow.map((x) => `<div class="cal-dow">${x}</div>`).join('')}${cells.join('')}</div>
-      <div class="muted" style="margin-top:8px">${tr('next30')}: <strong>${next30}</strong></div>
+      <div class="cal-legend">
+        <span><i class="dot-lg" style="background:var(--g-booked);border:1px solid var(--g-booked-border)"></i>${lang === 'en' ? 'Booked' : 'የተያዘ ቀን'}</span>
+        <span><i class="dot-lg" style="background:#f4cf6e;border:1px solid var(--o)"></i>${tr('today')}</span>
+        <span><i class="dot-lg" style="background:#0f4428"></i>${lang === 'en' ? 'Selected' : 'የተመረጠ'}</span>
+      </div>
+      <div class="muted" style="margin-top:6px">${tr('next30')}: <strong>${next30}</strong></div>
     </div>
-    <h3>${esc(calSelected)} <span class="muted">(${esc(toEthDate(calSelected))})</span></h3>
+    <h3>${(() => {
+      const wdNames = lang === 'en' ? ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] : ['እሁድ','ሰኞ','ማክሰኞ','ረቡዕ','ሐሙስ','አርብ','ቅዳሜ'];
+      const wd = wdNames[new Date(calSelected + 'T00:00:00Z').getUTCDay()];
+      return `${wd} ${esc(toEthDate(calSelected))}`;
+    })()} <span class="muted">(${esc(calSelected)})</span></h3>
     ${dayEvents.length ? dayEvents.map(eventCardHTML).join('') : `<div class="card muted">${tr('noEventsDay')}</div>`}
   `;
 }
@@ -1336,6 +1345,7 @@ function renderMore() {
         <button type="button" class="s" data-lang-toggle>${lang === 'am' ? 'Switch to English' : 'ወደ አማርኛ ቀይር'}</button>
         <button type="button" class="s" data-sync-now>${lang === 'en' ? 'Sync Now' : 'አሁን አመሳስል'}${pendingCount ? ` (${pendingCount})` : ''}</button>
       </div>
+      <button type="button" class="s" style="margin-top:6px" data-theme-toggle>${lang === 'en' ? 'Toggle Light / Dark Mode' : '🌙 / ☀️ ብሩህ እና ጨለማ ሞድ ቀይር'}</button>
       ${HAS_SB && auth?.access_token ? `<button type="button" class="d" style="margin-top:6px" id="logoutBtn">${tr('logout')}</button>` : ''}
     </div>
 
@@ -1361,6 +1371,17 @@ function renderMore() {
       <button type="button" data-export>${tr('exportBtn')}</button>
       <label>${tr('importHint')}</label>
       <input type="file" id="imp" accept=".json">
+    </div>
+
+    <div class="card">
+      <h2>5. ${lang === 'en' ? 'About Das Decor' : 'ስለ Das Decor አፕሊኬሽን'}</h2>
+      <p class="muted" style="margin-top:0">${lang === 'en'
+        ? 'Das Decor helps event decoration businesses manage bookings, Ethiopian & Gregorian calendars, inventory, shortages, rentals, payments, checklists, and floor-plan designs — both online and offline.'
+        : 'Das Decor ለዝግጅት ማስዋቢያ ድርጅቶች ቀጠሮዎችን፣ የኢትዮጵያና Gregorian ቀን መቁጠሪያን፣ እቃዎችን፣ የእቃ እጥረት ማስጠንቀቂያን፣ ኪራይን፣ ክፍያዎችን (ቀብድና ቀሪ)፣ የመጫኛ ቼክሊስት እና ዲዛይንን በቀላሉ (ኦንላይን እና ኦፍላይን) ለማስተዳደር የተሰራ አፕ ነው።'}</p>
+      <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--m)">
+        <li><strong>${lang === 'en' ? 'Owner:' : 'ባለቤት (Owner):'}</strong> ${lang === 'en' ? 'Full access to pricing, profit, payments, rentals, team codes, and settings.' : 'ዋጋ፣ ትርፍ፣ ቀብድ/ክፍያ፣ ኪራይ፣ የሰራተኛ ኮድ እና ቅንብሮችን ሙሉ በሙሉ ያስተዳድራል።'}</li>
+        <li><strong>${lang === 'en' ? 'Worker:' : 'ሰራተኛ (Worker):'}</strong> ${lang === 'en' ? 'Sees confirmed events, checklist, and rented item names/quantities only — zero prices or profit.' : 'የተረጋገጡ ዝግጅቶችን፣ ቼክሊስት እና የተከራዩ እቃዎችን ስም/ብዛት ብቻ ያያል (ዋጋና ትርፍ በፍጹም አያይም)።'}</li>
+      </ul>
     </div>`;
 }
 
@@ -1404,7 +1425,7 @@ function openEventForm(e = null) {
           <div><label>${tr('end')}</label>${field('end', tr('end'), 'time', ev.end, 'required data-price-input')}</div>
         </div>
         <h3>${tr('selectItems')}</h3>
-        ${db.items.length ? db.items.map((i) => `<div class="qty-row"><span>${esc(i.name)} <small class="muted">(${fmt(i.price)} / ${i.stock})</small></span><input name="q_${esc(i.id)}" type="number" min="0" value="${ev.qty?.[i.id] || ''}" placeholder="0" data-price-input></div>`).join('') : `<p class="muted">${tr('noItems')}</p>`}
+        ${db.items.length ? db.items.map((i) => `<div class="qty-row"><span>${esc(i.name)}<small>${lang === 'en' ? 'Price' : 'ዋጋ'}: ${fmt(i.price)} ${tr('birr')} · ${lang === 'en' ? 'In stock' : 'ያለን ብዛት'}: ${i.stock}</small></span><input name="q_${esc(i.id)}" type="number" min="0" value="${ev.qty?.[i.id] || ''}" placeholder="0" data-price-input></div>`).join('') : `<p class="muted">${tr('noItems')}</p>`}
         <h3>${tr('pricing')}</h3>
         <div class="zones">${db.zones.map((z) => `<button type="button" class="s" data-zone-price="${z.price}">${esc(z.name)}: ${fmt(z.price)}</button>`).join('')}</div>
         <div class="r">
@@ -1413,6 +1434,21 @@ function openEventForm(e = null) {
         </div>
         <label>${tr('discount')}</label>${field('discount', '0', 'number', ev.discount || '', 'min="0" data-price-input')}
         <div class="total-box" id="pricePreview"></div>
+        ${!ev.id ? `
+        <div class="r">
+          <div>
+            <label>${lang === 'en' ? 'Payment status' : 'የክፍያ ሁኔታ'}</label>
+            <select name="initPayType" data-price-input>
+              <option value="none">${lang === 'en' ? 'Not paid' : 'አላስገቡም'}</option>
+              <option value="deposit">${lang === 'en' ? 'Deposit (ቀብድ)' : 'ቀብድ'}</option>
+              <option value="full">${lang === 'en' ? 'Full payment' : 'ሙሉ ክፍያ'}</option>
+            </select>
+          </div>
+          <div>
+            <label>${lang === 'en' ? 'Amount paid (birr)' : 'የገባው ብር'}</label>
+            <input name="initPayAmount" type="number" min="0" placeholder="0" data-price-input>
+          </div>
+        </div>` : ''}
         <div id="liveWarn"></div>
         <button type="submit">${tr('saveEvent')}</button>
         <div class="r">
@@ -1430,7 +1466,15 @@ function updatePricePreview() {
   const qty = {}; db.items.forEach((i) => { const q = num(fd.get('q_' + i.id)); if (q > 0) qty[i.id] = q; });
   const sub = calcItemsSubtotal(qty), trp = num(fd.get('transport')), lab = num(fd.get('labor')), dis = num(fd.get('discount'));
   const tot = Math.max(0, sub + trp + lab - dis);
-  box.innerHTML = `<div>${tr('itemsSubtotal')}: ${fmt(sub)} | ${tr('transport')}: +${fmt(trp)} | ${tr('labor')}: +${fmt(lab)} | ${tr('discount')}: -${fmt(dis)}</div><div class="big">${tr('total')}: ${fmt(tot)} ${tr('birr')}</div>`;
+  const pType = f.initPayType?.value || 'none';
+  if (f.initPayAmount) {
+    if (pType === 'none') f.initPayAmount.value = '';
+    else if (pType === 'full') f.initPayAmount.value = String(tot);
+  }
+  const paidInit = f.initPayAmount ? (pType === 'none' ? 0 : Math.min(tot, Math.max(0, num(f.initPayAmount.value)))) : 0;
+  const remInit = Math.max(0, tot - paidInit);
+  const remLine = f.initPayType ? `<div style="margin-top:4px;font-weight:600">${lang === 'en' ? 'Paid' : 'የገባው'}: ${fmt(paidInit)} ${tr('birr')} · <span style="color:${remInit > 0 ? 'var(--w)' : 'var(--g)'}">${lang === 'en' ? 'Remaining' : 'ቀሪ ክፍያ'}: ${fmt(remInit)} ${tr('birr')}</span></div>` : '';
+  box.innerHTML = `<div>${tr('itemsSubtotal')}: ${fmt(sub)} | ${tr('transport')}: +${fmt(trp)} | ${tr('labor')}: +${fmt(lab)} | ${tr('discount')}: -${fmt(dis)}</div><div class="big">${tr('total')}: ${fmt(tot)} ${tr('birr')}</div>${remLine}`;
   const tempEv = { id: f.dataset.id || '__tmp__', date: fd.get('date'), start: fd.get('start'), end: fd.get('end'), qty };
   const others = db.events.filter((x) => x.id !== f.dataset.id);
   $('#liveWarn').innerHTML = shortages(tempEv, [...others, tempEv]).map((s) => `<div class="w">⚠ ${esc(s)}</div>`).join('');
@@ -1516,7 +1560,18 @@ document.addEventListener('submit', async (ev) => {
     const obj = { id, type: d.type || 'wedding', client: d.client.trim(), phone: (d.phone || '').trim(), phone2: (d.phone2 || '').trim(), confirmed: d.confirmed === 'on', channel: d.channel || 'telegram', venue: d.venue.trim(), address: (d.address || '').trim(), date: d.date, start: d.start, end: d.end, transport: num(d.transport), labor: num(d.labor), discount: num(d.discount), qty, design_png: d.design_png !== undefined ? d.design_png : (prevEv?.design_png || '') };
     const idx = db.events.findIndex((e) => e.id === id);
     if (idx < 0) db.events.push(obj); else db.events[idx] = obj;
-    queueSync('event_upsert', id, obj); await persist(); toast(tr('saved')); tab = 'events'; render(); flushSyncQueue();
+    queueSync('event_upsert', id, obj);
+    if (!prevEv && d.initPayType && d.initPayType !== 'none') {
+      const evTot = calcTotal(obj);
+      const amt = d.initPayType === 'full' ? evTot : num(d.initPayAmount);
+      if (amt > 0) {
+        const pid = uid();
+        const payObj = { id: pid, event_id: id, amount: amt, paid_date: d.date || new Date().toISOString().slice(0, 10), note: d.initPayType === 'full' ? (lang === 'en' ? 'Full payment' : 'ሙሉ ክፍያ') : (lang === 'en' ? 'Deposit' : 'ቀብድ') };
+        db.payments.push(payObj);
+        queueSync('payment_upsert', pid, payObj);
+      }
+    }
+    await persist(); toast(tr('saved')); tab = 'events'; render(); flushSyncQueue();
   } else if (f.id === 'payF') {
     const id = f.dataset.id || uid();
     const obj = { id, event_id: f.dataset.ev, amount: num(d.amount), paid_date: d.paid_date, note: (d.note || '').trim() };
@@ -1651,3 +1706,22 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     try { await loadProfileAndData(); render(); } catch (e) { console.warn(e); }
   }
 })();
+
+
+function applyTheme(t) {
+  const mode = t === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', mode);
+  try { localStorage.setItem('das_theme', mode); } catch (_) {}
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = mode === 'dark' ? '☀️' : '🌙';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', mode === 'dark' ? '#0c1510' : '#0f4428');
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+}
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('#themeBtn') || ev.target.closest('[data-theme-toggle]')) toggleTheme();
+});
+applyTheme(localStorage.getItem('das_theme') || 'light');

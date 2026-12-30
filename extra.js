@@ -41,7 +41,7 @@ openEventForm = function (e = null) {
 const baseCard = eventCardHTML;
 eventCardHTML = function (e) {
   const rented = db.rented ? db.rented.filter((r) => r.event_id === e.id) : [];
-  const extra = (e.phone2 && isOwner() ? `<div class="muted">${esc(e.phone2)}</div>` : '') +
+  const extra = (e.phone2 && isOwner() ? `<div class="phone-row"><span>${esc(e.phone2)} <small class="muted">· ${lang === 'en' ? '2nd phone' : 'ሁለተኛ ስልክ'}</small></span><span class="phone-actions"><a class="phone-btn" href="tel:${esc(e.phone2.replace(/\s+/g, ''))}">📞 ${lang === 'en' ? 'Call' : 'ደውል'}</a><a class="phone-btn sms" href="sms:${esc(e.phone2.replace(/\s+/g, ''))}">💬 SMS</a></span></div>` : '') +
     (rented.length ? `<div class="muted">የተከራዩ፦ ${rented.map((r) => `${esc(r.item_name)} × ${r.quantity}`).join('፣ ')}</div>` : '') +
     (isOwner() && !e.confirmed ? '<div class="info">ገና ያልተረጋገጠ</div>' : '') +
     (e.design_png ? `<div style="margin-top:6px"><img class="dmg-thumb" src="${e.design_png}" alt="design"><div><button type="button" class="s" style="width:auto;padding:5px 9px;font-size:12px" data-share-ev-design="${esc(e.id)}">ዲዛይን አጋራ (PNG)</button></div></div>` : '');
