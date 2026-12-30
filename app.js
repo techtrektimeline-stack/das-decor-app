@@ -828,16 +828,13 @@ function renderNav() {
 }
 
 function renderAuthScreen() {
-  const invite = new URLSearchParams(location.search).get('invite') || '';
   $('#m').innerHTML = `
     <div class="card">
       <h2>${tr('login')} / ${tr('signup')}</h2>
-      ${invite ? `<p class="badge gold">Invite: ${esc(invite.slice(0, 8))}...</p>` : ''}
       <form id="authF">
         <label>${tr('fullName')}</label>${field('name', tr('fullName'), 'text', '', '')}
         <label>${tr('email')}</label>${field('email', 'name@example.com', 'email', '')}
         <label>${tr('password')}</label>${field('password', '••••••', 'password', '', 'required minlength="6"')}
-        <input type="hidden" name="invite" value="${esc(invite)}">
         <div class="r" style="margin-top:8px">
           <button type="submit">${tr('login')}</button>
           <button type="button" class="s" id="signupBtn">${tr('signup')}</button>
@@ -1304,7 +1301,7 @@ function renderTeam() {
     <div class="card">
       <h2>${tr('teamTitle')}</h2>
       <p><span class="badge">${profile.role === 'owner' ? tr('ownerRole') : tr('workerRole')}</span> ${esc(profile.name || profile.email)}</p>
-      ${isOwner() ? `<button type="button" id="inviteBtn">${tr('inviteBtn')}</button>` : ''}
+      ${isOwner() ? `<button type="button" class="s" data-tab="more">${lang === 'en' ? 'Generate 6-digit worker code in Settings' : 'ባለ 6 አሃዝ የሰራተኛ ኮድ በቅንብር አውጣ'}</button>` : ''}
       <button type="button" class="s" id="logoutBtn">${tr('logout')}</button>
     </div>
     ${isOwner() ? teamProfiles.map((p) => `
@@ -1550,15 +1547,9 @@ document.addEventListener('click', async (ev) => {
     await flushSyncQueue(); try { await loadProfileAndData(); toast(tr('syncNow')); } catch (e) { console.warn(e); } render();
   } else if (b.id === 'signupBtn') {
     const fd = Object.fromEntries(new FormData($('#authF')));
-    try { await sbFetch('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email: fd.email.trim(), password: fd.password, data: { name: fd.name || '', invite: fd.invite || '' } }) }); toast('Account created!'); } catch (e) { alert(e.message); }
+    try { await sbFetch('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email: fd.email.trim(), password: fd.password, data: { name: fd.name || '' } }) }); toast('Account created!'); } catch (e) { alert(e.message); }
   } else if (b.id === 'logoutBtn') { saveAuth(null); profile = null; render(); }
-  else if (b.id === 'inviteBtn') {
-    try {
-      const token = uid().replace(/-/g, '');
-      await sbFetch('/rest/v1/worker_invites', { method: 'POST', body: JSON.stringify({ token, business_id: profile.business_id, created_by: auth.user.id }) });
-      shareText(`Das Decor Team Invite:\n${location.origin}${location.pathname}?invite=${token}`);
-    } catch (e) { alert(e.message); }
-  } else if (d.approve) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.approve}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved', role: 'worker' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
+ else if (d.approve) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.approve}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved', role: 'worker' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
   else if (d.suspend) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.suspend}`, { method: 'PATCH', body: JSON.stringify({ status: 'suspended' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
   else if (d.tab) { tab = d.tab; activeChecklistEventId = ''; activePaymentsEventId = ''; editingItemId = ''; editingPayId = ''; editingRentInId = ''; editingRentOutId = ''; pendingPhoto = ''; render(); }
   else if (d.rentMode) { rentMode = d.rentMode; editingRentInId = ''; editingRentOutId = ''; render(); }
