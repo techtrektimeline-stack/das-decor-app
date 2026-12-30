@@ -64,7 +64,7 @@ const I18N = {
     applyEvent: 'ወደ ዝግጅት ጨምር',
     sharePlan: 'ዲዛይኑን አጋራ (PNG)',
     designHint: 'ከራስህ እቃ ዝርዝር ብቻ የሚገኙ እቃዎችን በመጠቀም አቀማመጥ ይሰላል።',
-    navTeam: 'ቡድን',
+    navTeam: 'ቅንብር',
     navMore: 'ቅንብር',
     online: 'ኦንላይን',
     offline: 'ኦፍላይን',
@@ -99,7 +99,7 @@ const I18N = {
     pricing: 'የዋጋ ስሌት (ብር)',
     itemsSubtotal: 'የእቃዎች ድምር',
     transport: 'ትራንስፖርት',
-    labor: 'የሰራተኛ ክፍያ (አማራጭ)',
+    labor: 'ትርፍ (ብር)',
     discount: 'ቅናሽ (አማራጭ)',
     total: 'ጠቅላላ ዋጋ',
     paid: 'የተከፈለ',
@@ -229,7 +229,7 @@ const I18N = {
     pricing: 'Pricing (ETB)',
     itemsSubtotal: 'Items subtotal',
     transport: 'Transport',
-    labor: 'Labor / extras (optional)',
+    labor: 'Profit (birr)',
     discount: 'Discount (optional)',
     total: 'Total price',
     paid: 'Paid',
@@ -430,7 +430,7 @@ function calcItemsSubtotal(qtyObj) { return Object.entries(qtyObj || {}).reduce(
 function calcTotal(e) { return Math.max(0, calcItemsSubtotal(e.qty) + num(e.transport) + num(e.labor) - num(e.discount)); }
 function calcPaid(eventId) { return (db.payments || []).filter((p) => p.event_id === eventId).reduce((s, p) => s + num(p.amount), 0); }
 function calcRentalInCost(eventId) { return (db.rentalsIn || []).filter((r) => r.event_id === eventId).reduce((s, r) => s + num(r.cost), 0); }
-function calcProfit(e) { return calcTotal(e) - calcRentalInCost(e.id) - num(e.labor); }
+function calcProfit(e) { return calcTotal(e) - calcRentalInCost(e.id) - num(e.transport); }
 
 function estRangeForType(type) {
   const logs = (db.timeLogs || []).filter((l) => l.event_type === type).map((l) => num(l.actual_minutes)).filter((m) => m > 0);
@@ -580,7 +580,7 @@ async function shareQuoteImage(e) {
   y += 28;
   ctx.fillStyle = '#1c2b22';
   ctx.font = '16px system-ui, "Noto Sans Ethiopic", sans-serif';
-  ctx.fillText(`${tr('transport')}: ${fmt(e.transport)} ${tr('birr')}   |   ${tr('labor')}: ${fmt(e.labor)} ${tr('birr')}   |   ${tr('discount')}: -${fmt(e.discount)}`, 48, y);
+  ctx.fillText(`${tr('transport')}: ${fmt(e.transport)} ${tr('birr')}    |   ${tr('discount')}: -${fmt(e.discount)}`, 48, y);
   y += 36;
   ctx.fillStyle = '#134a2c';
   ctx.font = 'bold 26px system-ui, "Noto Sans Ethiopic", sans-serif';
@@ -647,7 +647,7 @@ async function flushSyncQueue() {
           method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
           body: JSON.stringify({
             id: p.id, business_id: profile.business_id, type: p.type, client_name: p.client,
-            client_phone: p.phone, contact_channel: p.channel, venue: p.venue, address: p.address,
+            client_phone: p.phone, contact_channel: p.channel, venue: p.venue, address: p.address, phone2: p.phone2 || null, confirmed: !!p.confirmed,
             event_date: p.date, start_time: p.start, end_time: p.end, updated_at: job.ts
           })
         });
@@ -752,7 +752,7 @@ async function loadProfileAndData() {
     const f = finMap[e.id] || {};
     return {
       id: e.id, type: e.type, client: e.client_name, phone: e.client_phone || '', channel: e.contact_channel || 'telegram',
-      venue: e.venue, address: e.address || '', date: e.event_date,
+      venue: e.venue, address: e.address || '', phone2: e.phone2 || '', confirmed: !!e.confirmed, date: e.event_date,
       start: String(e.start_time || '').slice(0, 5), end: String(e.end_time || '').slice(0, 5),
       transport: Number(f.transport_cost || 0), labor: Number(f.labor_cost || 0), discount: Number(f.discount || 0),
       qty: qtyByEvent[e.id] || {}
@@ -1194,7 +1194,7 @@ function renderDesign() {
         <label>${tr('selectEvent')}</label>
         <select id="applyEventSel">${evOpts}</select>
         <div class="r" style="margin-top:6px">
-          <button type="button" id="applyDesignBtn" ${!db.events.length || !p.picked.length ? 'disabled' : ''}>${tr('applyEvent')}</button>
+          <button type="button" id="applyDesignBtn" ${!p.picked.length ? 'disabled' : ''}>${tr('applyEvent')}</button>
           <button type="button" class="s" id="shareDesignBtn">${tr('sharePlan')}</button>
         </div>
       </div>` : ''}
@@ -1416,7 +1416,7 @@ document.addEventListener('submit', async (ev) => {
   } else if (f.id === 'eventF') {
     const id = f.dataset.id || uid(), qty = {};
     db.items.forEach((i) => { const q = num(d['q_' + i.id]); if (q > 0) qty[i.id] = q; });
-    const obj = { id, type: d.type || 'wedding', client: d.client.trim(), phone: (d.phone || '').trim(), channel: d.channel || 'telegram', venue: d.venue.trim(), address: (d.address || '').trim(), date: d.date, start: d.start, end: d.end, transport: num(d.transport), labor: num(d.labor), discount: num(d.discount), qty };
+    const obj = { id, type: d.type || 'wedding', client: d.client.trim(), phone: (d.phone || '').trim(), phone2: (d.phone2 || '').trim(), confirmed: d.confirmed === 'on', channel: d.channel || 'telegram', venue: d.venue.trim(), address: (d.address || '').trim(), date: d.date, start: d.start, end: d.end, transport: num(d.transport), labor: num(d.labor), discount: num(d.discount), qty };
     const idx = db.events.findIndex((e) => e.id === id);
     if (idx < 0) db.events.push(obj); else db.events[idx] = obj;
     queueSync('event_upsert', id, obj); await persist(); toast(tr('saved')); tab = 'events'; render(); flushSyncQueue();

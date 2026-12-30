@@ -238,6 +238,8 @@
       z-index: 50;
       max-width: 92%;
     }
+    .cal-day.today { background: #f3c969; color: #1c2b22; }
+    .cal-day.booked::after { content: "✓"; color: var(--o); }
   </style>
 </head>
 <body>
@@ -258,5 +260,6 @@
   <nav id="n"></nav>
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="extra.js"></script>
 </body>
 </html>

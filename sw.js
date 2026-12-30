@@ -1,8 +1,9 @@
-const CACHE = 'das-v5';
+const CACHE = 'das-v6';
 const ASSETS = [
   './',
   'index.html',
   'app.js',
+  'extra.js',
   'config.js',
   'manifest.json',
   'icon-192.png',
