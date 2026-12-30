@@ -1,4 +1,4 @@
 window.DAS_CONFIG = {
-  SUPABASE_URL: 'https://YOUR_PROJECT_ID.supabase.co',
-  SUPABASE_ANON_KEY: 'YOUR_PUBLISHABLE_OR_ANON_KEY'
+  SUPABASE_URL: 'https://ogylfucygfzntpbkctxq.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_dZ0GIoUQGITv9ENVGWHXPw_fHblBDgB'
 };
