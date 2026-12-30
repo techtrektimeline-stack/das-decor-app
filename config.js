@@ -1,6 +1,4 @@
-// Fill these 2 values from Supabase -> Project Settings -> API (or Connect)
-// NEVER put your Database Password or service_role key here!
 window.DAS_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: ''
+  SUPABASE_URL: 'https://YOUR_PROJECT_ID.supabase.co',
+  SUPABASE_ANON_KEY: 'YOUR_PUBLISHABLE_OR_ANON_KEY'
 };
