@@ -1,4 +1,4 @@
-const CACHE = 'das-v2';
+const CACHE = 'das-v3';
 const ASSETS = [
   './',
   'index.html',
@@ -26,7 +26,6 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  // Don't cache Supabase API calls in the static shell cache
   if (url.origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
