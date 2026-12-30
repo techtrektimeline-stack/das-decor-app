@@ -1,9 +1,9 @@
-// Das Decor App — Step 3 (Spec Section 10)
+// Das Decor App — Step 4 (Complete Spec: Phase 1 + Room Design + Ethiopian Calendar)
 // Step 1: Login & Roles, Inventory, Events, Pricing
 // Step 2: Calendar, Shortage Alerts, Worker View, Checklist, IndexedDB Offline Sync
 // Step 3: Payments & Receipts, Rented-In/Out + Profit, Damage Photo Log, Branded Quote PNG, Time Estimates
 
-const STORE_KEY = 'dasdecor_v4';
+const STORE_KEY = 'dasdecor_v5';
 const AUTH_KEY = 'dasdecor_auth';
 const LANG_KEY = 'dasdecor_lang';
 const IDB_NAME = 'dasdecor_idb';
@@ -50,6 +50,20 @@ const I18N = {
     navCal: 'ቀን መቁ.',
     navItems: 'እቃዎች',
     navRent: 'ኪራይ',
+    navDesign: 'ዲዛይን',
+    designTitle: 'የክፍል ዲዛይን እና አቀማመጥ',
+    roomPhoto: 'የክፍሉ ፎቶ (አማራጭ)',
+    lengthM: 'ርዝመት (ሜ)',
+    widthM: 'ወርድ (ሜ)',
+    heightM: 'ቁመት (ሜ)',
+    layoutStyle: 'የአቀማመጥ አይነት',
+    styleWedding: 'ሰርግ (ጠረጴዛና ወንበር)',
+    styleCeremony: 'ስብሰባ/ጋብቻ (የወንበር ረድፍ)',
+    styleParty: 'ድግስ (ክፍት ቦታ)',
+    genLayout: 'አቀማመጥ አውጣ',
+    applyEvent: 'ወደ ዝግጅት ጨምር',
+    sharePlan: 'ዲዛይኑን አጋራ (PNG)',
+    designHint: 'ከራስህ እቃ ዝርዝር ብቻ የሚገኙ እቃዎችን በመጠቀም አቀማመጥ ይሰላል።',
     navTeam: 'ቡድን',
     navMore: 'ቅንብር',
     online: 'ኦንላይን',
@@ -166,6 +180,20 @@ const I18N = {
     navCal: 'Cal',
     navItems: 'Items',
     navRent: 'Rentals',
+    navDesign: 'Design',
+    designTitle: 'Room Design & Layout',
+    roomPhoto: 'Room photo (optional)',
+    lengthM: 'Length (m)',
+    widthM: 'Width (m)',
+    heightM: 'Height (m)',
+    layoutStyle: 'Layout style',
+    styleWedding: 'Wedding (tables + chairs)',
+    styleCeremony: 'Ceremony (chair rows)',
+    styleParty: 'Party (open lounge)',
+    genLayout: 'Generate layout',
+    applyEvent: 'Apply to event',
+    sharePlan: 'Share design (PNG)',
+    designHint: 'Uses only items available in your own inventory.',
     navTeam: 'Team',
     navMore: 'More',
     online: 'Online',
@@ -347,6 +375,27 @@ let calMonth = new Date().getMonth();
 let calSelected = new Date().toISOString().slice(0, 10);
 let syncing = false;
 
+// Ethiopian Calendar converter (Gregorian YYYY-MM-DD -> Ethiopian date string)
+const ETH_MONTHS = ['መስከረም', 'ጥቅምት', 'ህዳር', 'ታህሳስ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜን'];
+function toEthDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [gy, gm, gd] = iso.split('-').map(Number);
+  const a = Math.floor((14 - gm) / 12);
+  const y = gy + 4800 - a;
+  const m = gm + 12 * a - 3;
+  const jdn = gd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+  const r = (jdn - 1723856) % 1461;
+  const n = (r % 365) + 365 * Math.floor(r / 1460);
+  const ey = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
+  const em = Math.floor(n / 30) + 1;
+  const ed = (n % 30) + 1;
+  if (em < 1 || em > 13) return '';
+  return `${ETH_MONTHS[em - 1]} ${ed}, ${ey}`;
+}
+
+let designState = { L: 12, W: 8, H: 3.5, style: 'wedding', photo: '', plan: null, targetEventId: '' };
+
+
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
@@ -497,7 +546,7 @@ async function shareQuoteImage(e) {
   y += 30;
   ctx.font = '17px system-ui, "Noto Sans Ethiopic", sans-serif';
   ctx.fillStyle = '#5a695f';
-  ctx.fillText(`${e.date} | ${e.start} - ${e.end} | ${e.venue}`, 32, y);
+  ctx.fillText(`${e.date} (${toEthDate(e.date)}) | ${e.start} - ${e.end} | ${e.venue}`, 32, y);
   y += 32;
 
   ctx.fillStyle = '#e4dccb';
@@ -740,7 +789,7 @@ function eventCardHTML(e) {
     <article class="card">
       <div class="r" style="justify-content:space-between;align-items:flex-start">
         <div><strong>${esc(e.client)}</strong> <span class="badge">${esc(labelOf(EVENT_TYPES, e.type))}</span></div>
-        <span class="muted">${esc(e.date)}</span>
+        <span class="muted" style="text-align:right">${esc(e.date)}<br><small>${esc(toEthDate(e.date))}</small></span>
       </div>
       <div class="muted">${esc(e.start)} - ${esc(e.end)} | ${esc(e.venue)}${e.address ? ' (' + esc(e.address) + ')' : ''}</div>
       ${owner && e.phone ? `<div class="muted">${esc(e.phone)} · ${esc(labelOf(CHANNELS, e.channel))}</div>` : ''}
@@ -766,7 +815,7 @@ function eventCardHTML(e) {
 
 function renderNav() {
   const tabs = isOwner()
-    ? [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['rent', tr('navRent')], ['team', tr('navTeam')], ['more', tr('navMore')]]
+    ? [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['rent', tr('navRent')], ['design', tr('navDesign')], ['team', tr('navTeam')], ['more', tr('navMore')]]
     : [['events', tr('navEvents')], ['cal', tr('navCal')], ['items', tr('navItems')], ['team', tr('navTeam')]];
   $('#n').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${l}</button>`).join('');
 }
@@ -933,7 +982,7 @@ function renderCalendar() {
       <div class="cal-grid">${dow.map((x) => `<div class="cal-dow">${x}</div>`).join('')}${cells.join('')}</div>
       <div class="muted" style="margin-top:8px">${tr('next30')}: <strong>${next30}</strong></div>
     </div>
-    <h3>${esc(calSelected)}</h3>
+    <h3>${esc(calSelected)} <span class="muted">(${esc(toEthDate(calSelected))})</span></h3>
     ${dayEvents.length ? dayEvents.map(eventCardHTML).join('') : `<div class="card muted">${tr('noEventsDay')}</div>`}
   `;
 }
@@ -986,6 +1035,169 @@ function renderChecklist(evId) {
           ${c.photo ? `<img class="dmg-thumb" src="${c.photo}" alt="damage">` : ''}
         </div>`;
     }).join('') : `<div class="card muted">${tr('noItems')}</div>`}
+  `;
+}
+
+
+function computeRoomLayout(L, W, H, style) {
+  const usableArea = Math.max(4, (L - 1.2) * (W - 2.0)); // reserve aisle & stage buffer
+  const maxTables = style === 'wedding' ? Math.max(1, Math.floor(usableArea / 6.5)) : style === 'party' ? Math.max(1, Math.floor(usableArea / 10)) : 0;
+  const maxChairs = style === 'wedding' ? maxTables * 8 : style === 'ceremony' ? Math.max(4, Math.floor(usableArea / 0.85)) : Math.max(4, Math.floor(usableArea / 2.2));
+  const maxStage = L >= 6 && W >= 6 ? 1 : 0;
+  const maxDrapes = Math.max(2, Math.round((2 * (L + W)) / 4));
+  const maxLights = Math.max(2, Math.round((L * W) / 14));
+  const maxFlowers = style === 'wedding' ? Math.max(2, maxTables) : Math.max(2, Math.round(W / 2));
+
+  const picked = [];
+  const qtyMap = {};
+  const take = (cat, desired) => {
+    if (desired <= 0) return;
+    let rem = desired;
+    for (const it of db.items.filter((x) => x.category === cat && x.stock > 0)) {
+      if (rem <= 0) break;
+      const q = Math.min(it.stock, rem);
+      qtyMap[it.id] = (qtyMap[it.id] || 0) + q;
+      picked.push({ id: it.id, name: it.name, cat, q, price: num(it.price) });
+      rem -= q;
+    }
+  };
+  take('chairs', maxChairs);
+  take('tables', maxTables);
+  take('stage', maxStage);
+  take('drapes', maxDrapes);
+  take('lights', maxLights);
+  take('flowers', maxFlowers);
+
+  const totalCost = picked.reduce((s, p) => s + p.q * p.price, 0);
+  return { L, W, H, style, maxTables, maxChairs, maxStage, maxLights, picked, qtyMap, totalCost };
+}
+
+function drawFloorPlan() {
+  const c = $('#designCanvas');
+  if (!c || !designState.plan) return;
+  const p = designState.plan;
+  const CW = 640, CH = 460;
+  c.width = CW; c.height = CH;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#f8f7f3';
+  ctx.fillRect(0, 0, CW, CH);
+  ctx.fillStyle = '#134a2c';
+  ctx.fillRect(0, 0, CW, 56);
+  ctx.fillStyle = '#9c6f10';
+  ctx.fillRect(0, 56, CW, 5);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.fillText(`Das Decor — ${p.L}m × ${p.W}m × ${p.H}m (${p.style})`, 20, 36);
+
+  // Room box scaled to fit
+  const pad = 42, availW = CW - pad * 2, availH = CH - 135;
+  const scale = Math.min(availW / Math.max(1, p.L), availH / Math.max(1, p.W));
+  const rw = p.L * scale, rh = p.W * scale;
+  const rx = (CW - rw) / 2, ry = 84 + (availH - rh) / 2;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#134a2c';
+  ctx.lineWidth = 4;
+  ctx.fillRect(rx, ry, rw, rh);
+  ctx.strokeRect(rx, ry, rw, rh);
+
+  // Drapes border dots
+  ctx.fillStyle = '#9c6f10';
+  for (let i = 0; i <= 8; i++) {
+    ctx.beginPath(); ctx.arc(rx + (rw * i) / 8, ry + 4, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(rx + (rw * i) / 8, ry + rh - 4, 4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Stage at front (left side)
+  if (p.maxStage > 0) {
+    const sw = Math.min(rw * 0.2, 72), sh = Math.min(rh * 0.56, 150);
+    ctx.fillStyle = '#e9f2ec';
+    ctx.strokeStyle = '#134a2c';
+    ctx.lineWidth = 2;
+    ctx.fillRect(rx + 10, ry + (rh - sh) / 2, sw, sh);
+    ctx.strokeRect(rx + 10, ry + (rh - sh) / 2, sw, sh);
+    ctx.fillStyle = '#134a2c';
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.fillText('STAGE', rx + 18, ry + rh / 2 + 4);
+  }
+
+  // Seating layout area
+  const startX = rx + (p.maxStage > 0 ? Math.min(rw * 0.26, 98) : 26);
+  const endX = rx + rw - 24;
+  const areaW = Math.max(40, endX - startX);
+  const areaH = Math.max(40, rh - 40);
+
+  if (p.style === 'wedding' || p.style === 'party') {
+    const n = Math.min(p.maxTables, 18);
+    const cols = Math.max(1, Math.ceil(Math.sqrt(n * (areaW / areaH))));
+    const rows = Math.max(1, Math.ceil(n / cols));
+    for (let i = 0; i < n; i++) {
+      const col = i % cols, row = Math.floor(i / cols);
+      const cx = startX + (col + 0.5) * (areaW / cols);
+      const cy = ry + 20 + (row + 0.5) * (areaH / rows);
+      ctx.fillStyle = '#f8efd9';
+      ctx.strokeStyle = '#9c6f10';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, Math.min(18, Math.min(areaW / cols, areaH / rows) * 0.28), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  } else {
+    const n = Math.min(p.maxChairs, 96);
+    const cols = Math.max(2, Math.ceil(Math.sqrt(n * 1.4)));
+    const rows = Math.max(1, Math.ceil(n / cols));
+    ctx.fillStyle = '#134a2c';
+    for (let i = 0; i < n; i++) {
+      const col = i % cols, row = Math.floor(i / cols);
+      const cx = startX + (col + 0.5) * (areaW / cols);
+      const cy = ry + 20 + (row + 0.5) * (areaH / rows);
+      ctx.fillRect(cx - 4, cy - 4, 8, 8);
+    }
+  }
+
+  // Footer summary
+  ctx.fillStyle = '#1c2b22';
+  ctx.font = 'bold 14px system-ui, "Noto Sans Ethiopic", sans-serif';
+  ctx.fillText(`Est. Inventory Items: ${p.picked.reduce((s, x) => s + x.q, 0)} pcs  |  Est. Price: ${fmt(p.totalCost)} ETB`, 20, CH - 18);
+}
+
+function renderDesign() {
+  const p = designState.plan;
+  const evOpts = db.events.map((e) => `<option value="${esc(e.id)}" ${designState.targetEventId === e.id ? 'selected' : ''}>${esc(e.client)} (${esc(e.date)})</option>`).join('');
+  return `
+    <div class="card">
+      <h2>${tr('designTitle')}</h2>
+      <p class="muted">${tr('designHint')}</p>
+      <form id="designF">
+        <label>${tr('roomPhoto')}</label>
+        <input type="file" id="roomPhotoInp" accept="image/*">
+        ${designState.photo ? `<img class="room-preview" src="${designState.photo}" alt="room">` : ''}
+        <div class="r">
+          <div><label>${tr('lengthM')}</label>${field('L', '12', 'number', designState.L, 'required min="2" step="0.1"')}</div>
+          <div><label>${tr('widthM')}</label>${field('W', '8', 'number', designState.W, 'required min="2" step="0.1"')}</div>
+          <div><label>${tr('heightM')}</label>${field('H', '3.5', 'number', designState.H, 'required min="2" step="0.1"')}</div>
+        </div>
+        <label>${tr('layoutStyle')}</label>
+        <select name="style">
+          <option value="wedding" ${designState.style === 'wedding' ? 'selected' : ''}>${tr('styleWedding')}</option>
+          <option value="ceremony" ${designState.style === 'ceremony' ? 'selected' : ''}>${tr('styleCeremony')}</option>
+          <option value="party" ${designState.style === 'party' ? 'selected' : ''}>${tr('styleParty')}</option>
+        </select>
+        <button type="submit">${tr('genLayout')}</button>
+      </form>
+    </div>
+    ${p ? `
+      <div class="card">
+        <canvas id="designCanvas"></canvas>
+        <h3>${tr('selectItems')}</h3>
+        ${p.picked.length ? p.picked.map((x) => `<div class="qty-row"><span>${esc(x.name)} <small class="muted">(${esc(labelOf(CATEGORIES, x.cat))})</small></span><strong>× ${x.q}</strong></div>`).join('') : `<p class="muted">${tr('noItems')}</p>`}
+        <div class="total-box"><div class="big">${tr('total')}: ${fmt(p.totalCost)} ${tr('birr')}</div></div>
+        <label>${tr('selectEvent')}</label>
+        <select id="applyEventSel">${evOpts}</select>
+        <div class="r" style="margin-top:6px">
+          <button type="button" id="applyDesignBtn" ${!db.events.length || !p.picked.length ? 'disabled' : ''}>${tr('applyEvent')}</button>
+          <button type="button" class="s" id="shareDesignBtn">${tr('sharePlan')}</button>
+        </div>
+      </div>` : ''}
   `;
 }
 
@@ -1071,6 +1283,7 @@ function render() {
   else if (tab === 'cal') m.innerHTML = renderCalendar();
   else if (tab === 'items') m.innerHTML = renderItems();
   else if (tab === 'rent') m.innerHTML = renderRentals();
+  else if (tab === 'design') { m.innerHTML = renderDesign(); drawFloorPlan(); }
   else if (tab === 'team') m.innerHTML = renderTeam();
   else m.innerHTML = renderMore();
 }
@@ -1164,6 +1377,7 @@ document.addEventListener('change', async (ev) => {
     const r = db.rentalsOut.find((x) => x.id === t.dataset.routRet);
     if (r) { r.returned = t.checked; queueSync('rentout_upsert', r.id, r); await persist(); flushSyncQueue(); }
   } else if (t.id === 'itemPhoto' && t.files?.[0]) { pendingPhoto = await compressPhoto(t.files[0]); toast('✓'); }
+  else if (t.id === 'roomPhotoInp' && t.files?.[0]) { designState.photo = await compressPhoto(t.files[0]); toast('✓'); render(); }
   else if (t.id === 'imp' && t.files?.[0]) {
     try {
       const parsed = JSON.parse(await t.files[0].text());
@@ -1215,6 +1429,12 @@ document.addEventListener('submit', async (ev) => {
   } else if (f.id === 'rentOutF') {
     const obj = { id: uid(), item_id: d.item_id, quantity: num(d.quantity), renter_name: d.renter_name.trim(), renter_phone: (d.renter_phone || '').trim(), price: num(d.price), start_date: d.start_date, end_date: d.end_date, returned: false };
     db.rentalsOut.push(obj); queueSync('rentout_upsert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
+  } else if (f.id === 'designF') {
+    designState.L = num(d.L) || 12; designState.W = num(d.W) || 8; designState.H = num(d.H) || 3.5;
+    designState.style = d.style || 'wedding';
+    designState.plan = computeRoomLayout(designState.L, designState.W, designState.H, designState.style);
+    if (!designState.targetEventId && db.events[0]) designState.targetEventId = db.events[0].id;
+    render();
   } else if (f.id === 'timeF') {
     const obj = { id: uid(), event_id: f.dataset.ev, event_type: f.dataset.type, actual_minutes: num(d.actual_minutes) };
     db.timeLogs.push(obj); queueSync('timelog_insert', obj.id, obj); await persist(); toast(tr('saved')); render(); flushSyncQueue();
@@ -1265,6 +1485,26 @@ document.addEventListener('click', async (ev) => {
   else if (d.delZone) { db.zones = db.zones.filter((z) => z.id !== d.delZone); await persist(); render(); }
   else if (d.crew) { const e = db.events.find((x) => x.id === d.crew); if (e) shareText(crewText(e)); }
   else if (d.quoteImg) { const e = db.events.find((x) => x.id === d.quoteImg); if (e) shareQuoteImage(e); }
+  else if (b.id === 'applyDesignBtn' && designState.plan) {
+    const evId = $('#applyEventSel')?.value;
+    const evObj = db.events.find((x) => x.id === evId);
+    if (evObj) {
+      evObj.qty = { ...(evObj.qty || {}) };
+      Object.entries(designState.plan.qtyMap).forEach(([id, q]) => { evObj.qty[id] = q; });
+      queueSync('event_upsert', evObj.id, evObj);
+      await persist(); toast(tr('saved')); flushSyncQueue(); tab = 'events'; render();
+    }
+  } else if (b.id === 'shareDesignBtn') {
+    const c = $('#designCanvas');
+    if (c) c.toBlob(async (blob) => {
+      if (!blob) return;
+      const file = new File([blob], 'das-decor-room-plan.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Das Decor Room Plan' }); return; } catch (_) {}
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); toast(tr('saved'));
+    }, 'image/png');
+  }
   else if ('export' in d) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
@@ -1276,7 +1516,7 @@ document.addEventListener('click', async (ev) => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 (async () => {
-  const saved = await idbGet(STORE_KEY) || await idbGet('dasdecor_v3');
+  const saved = await idbGet(STORE_KEY) || await idbGet('dasdecor_v4') || await idbGet('dasdecor_v3');
   if (saved && Array.isArray(saved.items) && Array.isArray(saved.events)) {
     db = {
       items: saved.items, events: saved.events, checklist: saved.checklist || {},

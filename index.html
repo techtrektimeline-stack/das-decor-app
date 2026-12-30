@@ -22,7 +22,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0 auto;
-      max-width: 620px;
+      max-width: 640px;
       font: 16px/1.45 system-ui, "Noto Sans Ethiopic", sans-serif;
       background: var(--bg);
       color: var(--t);
@@ -124,6 +124,23 @@
       border: 1px solid var(--l);
       margin-top: 6px;
     }
+    .room-preview {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--l);
+      margin-top: 6px;
+    }
+    #designCanvas {
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      border: 1px solid var(--l);
+      background: #fff;
+      display: block;
+      margin-top: 8px;
+    }
     .qty-row {
       display: flex;
       align-items: center;
@@ -203,10 +220,10 @@
       background: var(--g);
       padding: 4px;
       gap: 2px;
-      max-width: 620px;
+      max-width: 640px;
       margin: 0 auto;
     }
-    nav button { margin: 0; padding: 8px 2px; font-size: 11px; border-radius: 6px; }
+    nav button { margin: 0; padding: 8px 2px; font-size: 10.5px; border-radius: 6px; }
     nav button[aria-current="page"] { background: var(--o); }
     .toast {
       position: fixed;
