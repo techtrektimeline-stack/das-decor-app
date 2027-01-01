@@ -52,10 +52,7 @@ const baseRender = render;
 render = function () {
   baseRender();
   const m = $('#m');
-  if (HAS_SB && auth?.access_token && (!profile || profile.status !== 'approved')) {
-    m.insertAdjacentHTML('beforeend', '<div class="card"><label>ባለቤቱ የሰጠህ ባለ 6 አሃዝ ኮድ</label><input id="wcode" inputmode="numeric" maxlength="6"><button type="button" id="redeemBtn">ግባ</button></div>');
-
-  }
+  // 6-digit OTP replaced by Admin Role-Based Approval in Team tab.
 };
 function ownerSettingsTab() { return [...document.querySelectorAll('#n [data-tab]')].pop()?.dataset.tab; }
 

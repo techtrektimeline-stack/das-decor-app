@@ -1,0 +1,16 @@
+{
+  "name": "das-decor-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Das Decor Android APK & PWA",
+  "scripts": {
+    "prepare:www": "node -e \"const fs=require('fs');fs.rmSync('www',{recursive:true,force:true});fs.mkdirSync('www',{recursive:true});['index.html','app.js','extra.js','config.js','sw.js','manifest.json','icon-192.png','icon-512.png'].forEach(f=>fs.copyFileSync(f,'www/'+f));\""
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/android": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

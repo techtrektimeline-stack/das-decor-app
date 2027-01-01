@@ -1,0 +1,9 @@
+{
+  "appId": "com.dasdecor.app",
+  "appName": "Das Decor",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#0f4428"
+  }
+}

@@ -404,7 +404,20 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
 const fmt = (n) => Math.round(num(n)).toLocaleString('en-US');
-const isOwner = () => !HAS_SB || (profile && profile.role === 'owner' && profile.status === 'approved');
+const ROLES = [
+  ['worker', 'ሰራተኛ (Worker)', 'Worker'],
+  ['driver', 'ሹፌር (Driver)', 'Driver'],
+  ['store', 'ስቶር (Store Keeper)', 'Store Keeper'],
+  ['manager', 'ማናጀር (Manager)', 'Manager'],
+  ['admin', 'አድሚን (Admin)', 'Admin'],
+  ['owner', 'ባለቤት (Owner)', 'Owner']
+];
+const roleLabel = (r) => {
+  const found = ROLES.find((x) => x[0] === r);
+  return found ? (lang === 'en' ? found[2] : found[1]) : (r || 'worker');
+};
+const isOwner = () => !HAS_SB || (profile && ['owner', 'admin'].includes(profile.role) && profile.status === 'approved');
+const canManageRoles = () => !HAS_SB || (profile && ['owner', 'admin'].includes(profile.role) && profile.status === 'approved');
 const getItem = (id) => db.items.find((i) => i.id === id);
 const chkKey = (evId, itId) => `${evId}__${itId}`;
 
@@ -1318,21 +1331,66 @@ function renderItems() {
 function renderTeam() {
   if (!HAS_SB) return `<div class="card"><h2>${tr('teamTitle')}</h2><p class="badge gold">Local Mode</p></div>`;
   if (!profile) {
-    return `<div class="card"><h2>${tr('createBiz')}</h2><form id="bizF"><label>${tr('bizName')}</label>${field('bizName', 'Das Decor Addis', 'text', '')}<button type="submit">${tr('createBiz')}</button></form><button type="button" class="s" id="logoutBtn">${tr('logout')}</button></div>`;
+    return `
+      <div class="card">
+        <h2>${lang === 'en' ? 'Request Team Access' : 'የቡድን ፍቃድ ይጠይቁ'}</h2>
+        <p class="muted">${lang === 'en' ? 'Join as a staff member. The Admin/Owner will assign your role (Worker, Driver, Store, Manager, or Admin) and approve your account.' : 'እንደ ሰራተኛ ይመዝገቡ፤ ባለቤቱ (Admin) ሚናዎን (ሰራተኛ፣ ሹፌር፣ ስቶር፣ ማናጀር፣ አድሚን) መርጦ ፍቃድ ይሰጥዎታል።'}</p>
+        <button type="button" id="reqAccessBtn">${lang === 'en' ? 'Request Access (Approval)' : 'ፍቃድ ጠይቅ (ከAdmin)'}</button>
+      </div>
+      <div class="card">
+        <h3>${tr('createBiz')}</h3>
+        <p class="muted">${lang === 'en' ? 'Only for the business Owner setting up a new company.' : 'ለድርጅቱ ባለቤት (Owner) ብቻ — አዲስ ድርጅት ለመፍጠር።'}</p>
+        <form id="bizF">
+          <label>${tr('bizName')}</label>${field('bizName', 'Das Decor', 'text', '')}
+          <button type="submit" class="s">${tr('createBiz')}</button>
+        </form>
+        <button type="button" class="d" style="margin-top:8px" id="logoutBtn">${tr('logout')}</button>
+      </div>`;
   }
-  if (profile.status !== 'approved') return `<div class="card"><h2>${tr('pendingMsg')}</h2><button type="button" class="s" id="logoutBtn">${tr('logout')}</button></div>`;
+  if (profile.status !== 'approved') {
+    return `
+      <div class="card" style="text-align:center">
+        <h2>${lang === 'en' ? 'Waiting for Approval' : 'የፍቃድ ማረጋገጫ በመጠበቅ ላይ'}</h2>
+        <p class="badge gold">${esc(roleLabel(profile.role))} · ${lang === 'en' ? 'Pending' : 'በመጠባበቅ ላይ'}</p>
+        <p class="muted" style="margin-top:8px">${lang === 'en' ? 'Your account is saved. Once the Owner/Admin selects your role and clicks Approve, refresh or tap Check Status.' : 'አካውንትዎ ተመዝግቧል። ባለቤቱ (Admin) ሚናዎን መርጦ «ፍቃድ ስጥ» ሲል ወደ አፑ ይገባሉ።'}</p>
+        <div class="r" style="margin-top:10px">
+          <button type="button" id="refreshStatusBtn">${lang === 'en' ? 'Check Status' : 'ሁኔታውን ፈትሽ'}</button>
+          <button type="button" class="s" id="logoutBtn">${tr('logout')}</button>
+        </div>
+      </div>`;
+  }
+  const pendingList = teamProfiles.filter((p) => p.status === 'pending');
+  const activeList = teamProfiles.filter((p) => p.status !== 'pending');
+  const roleOptions = (cur) => ROLES.filter((r) => r[0] !== 'owner').map(([k, am, en]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${lang === 'en' ? en : am}</option>`).join('');
+  const memberCard = (p) => `
+    <div class="card" style="border-left:4px solid ${p.status === 'pending' ? 'var(--o)' : p.status === 'suspended' ? 'var(--w)' : 'var(--g)'}">
+      <div class="r" style="justify-content:space-between;align-items:flex-start">
+        <div>
+          <strong>${esc(p.name || p.email || p.phone)}</strong>
+          ${p.email ? `<div class="muted">${esc(p.email)}</div>` : ''}
+        </div>
+        <span class="badge ${p.status === 'pending' ? 'gold' : p.status === 'suspended' ? 'warn' : ''}">${esc(roleLabel(p.role))}</span>
+      </div>
+      ${p.id !== profile.id && canManageRoles() ? `
+      <div class="r" style="margin-top:8px;gap:6px">
+        <select data-role-select="${esc(p.id)}" style="margin:0;padding:8px">${roleOptions(p.role)}</select>
+        ${p.status !== 'approved'
+          ? `<button type="button" style="flex:0 0 auto;width:auto;padding:8px 12px;margin:0" data-approve="${esc(p.id)}">${lang === 'en' ? 'Approve' : 'ፍቃድ ስጥ'}</button>`
+          : `<button type="button" class="s" style="flex:0 0 auto;width:auto;padding:8px 12px;margin:0" data-set-role="${esc(p.id)}">${lang === 'en' ? 'Save Role' : 'ሚና ቀይር'}</button>`}
+        ${p.status !== 'suspended' && p.role !== 'owner'
+          ? `<button type="button" class="d" style="flex:0 0 auto;width:auto;padding:8px 10px;margin:0" data-suspend="${esc(p.id)}">${tr('suspend')}</button>` : ''}
+      </div>` : ''}
+    </div>`;
+
   return `
     <div class="card">
       <h2>${tr('teamTitle')}</h2>
-      <p><span class="badge">${profile.role === 'owner' ? tr('ownerRole') : tr('workerRole')}</span> ${esc(profile.name || profile.email)}</p>
-      ${isOwner() ? `<button type="button" class="s" data-tab="more">${lang === 'en' ? 'Generate 6-digit worker code in Settings' : 'ባለ 6 አሃዝ የሰራተኛ ኮድ በቅንብር አውጣ'}</button>` : ''}
+      <p><span class="badge">${esc(roleLabel(profile.role))}</span> ${esc(profile.name || profile.email)}</p>
+      ${canManageRoles() && pendingList.length ? `<p class="info">🔔 ${lang === 'en' ? `${pendingList.length} member(s) waiting for approval` : `${pendingList.length} ሰው ፍቃድ እየጠበቀ ነው`}</p>` : ''}
       <button type="button" class="s" id="logoutBtn">${tr('logout')}</button>
     </div>
-    ${isOwner() ? teamProfiles.map((p) => `
-      <div class="card r" style="justify-content:space-between">
-        <div><strong>${esc(p.name || p.email || p.phone)}</strong><br><span class="badge ${p.status === 'pending' ? 'gold' : p.status === 'suspended' ? 'warn' : ''}">${esc(p.role)} · ${esc(p.status)}</span></div>
-        ${p.id !== profile.id ? `<div class="r" style="flex:0 0 auto">${p.status !== 'approved' ? `<button type="button" class="s" data-approve="${esc(p.id)}">${tr('approve')}</button>` : ''}${p.status !== 'suspended' ? `<button type="button" class="d" data-suspend="${esc(p.id)}">${tr('suspend')}</button>` : ''}</div>` : ''}
-      </div>`).join('') : ''}`;
+    ${canManageRoles() && pendingList.length ? `<h3>${lang === 'en' ? 'Pending Approval' : 'ፍቃድ የሚጠብቁ'} (${pendingList.length})</h3>${pendingList.map(memberCard).join('')}` : ''}
+    ${canManageRoles() && activeList.length ? `<h3>${lang === 'en' ? 'Team Members' : 'የቡድን አባላት'} (${activeList.length})</h3>${activeList.map(memberCard).join('')}` : ''}`;
 }
 
 function renderMore() {
@@ -1351,11 +1409,10 @@ function renderMore() {
 
     ${isOwner() ? `
     <div class="card">
-      <h2>2. ${lang === 'en' ? 'Team & Worker Code' : 'ቡድን እና የሰራተኛ ኮድ'}</h2>
+      <h2>2. ${lang === 'en' ? 'Team & Role Permissions' : 'ቡድን እና የፍቃድ አስተዳደር'}</h2>
       ${HAS_SB ? `
-        <button type="button" id="codeBtn">${lang === 'en' ? 'Generate 6-digit worker code' : 'ለሰራተኛ ኮድ አውጣ'}</button>
-        <h3 id="codeOut" style="color:var(--g);text-align:center;margin:6px 0"></h3>
-        <button type="button" class="s" data-tab="team">${lang === 'en' ? 'Manage team members' : 'የቡድን አባላትን አስተዳድር'}</button>
+        <p class="muted" style="margin-top:0">${lang === 'en' ? 'Approve new staff directly in Team and assign their role (Worker, Driver, Store, Manager, or Admin) — no OTP code needed.' : 'አዲስ ሰራተኛ ሲመዘገብ «ቡድን» ውስጥ ሚናውን (ሰራተኛ፣ ሹፌር፣ ስቶር፣ ማናጀር፣ አድሚን) መርጠው ፍቃድ ይስጡት — OTP አያስፈልግም።'}</p>
+        <button type="button" data-tab="team">${lang === 'en' ? 'Open Team & Approvals' : 'ቡድን እና ፍቃዶችን ክፈት'}</button>
       ` : `<p class="muted">${lang === 'en' ? 'Available when connected to Supabase.' : 'ከSupabase ጋር ሲገናኝ ይሰራል።'}</p>`}
     </div>` : ''}
 
@@ -1619,7 +1676,10 @@ document.addEventListener('click', async (ev) => {
     const fd = Object.fromEntries(new FormData($('#authF')));
     try { await sbFetch('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email: fd.email.trim(), password: fd.password, data: { name: fd.name || '' } }) }); toast('Account created!'); } catch (e) { alert(e.message); }
   } else if (b.id === 'logoutBtn') { saveAuth(null); profile = null; render(); }
- else if (d.approve) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.approve}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved', role: 'worker' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
+ else if (d.approve) { try { const sel = document.querySelector(`[data-role-select="${d.approve}"]`); const role = sel?.value || 'worker'; await sbFetch(`/rest/v1/profiles?id=eq.${d.approve}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved', role }) }); toast(lang === 'en' ? 'Approved!' : 'ፍቃድ ተሰጥቷል!'); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
+  else if (d.setRole) { try { const sel = document.querySelector(`[data-role-select="${d.setRole}"]`); const role = sel?.value || 'worker'; await sbFetch(`/rest/v1/profiles?id=eq.${d.setRole}`, { method: 'PATCH', body: JSON.stringify({ role, status: 'approved' }) }); toast(lang === 'en' ? 'Role updated!' : 'ሚና ተቀይሯል!'); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
+  else if (ev.target.closest('#reqAccessBtn')) { try { await sbFetch('/rest/v1/rpc/request_team_access', { method: 'POST', body: JSON.stringify({ p_name: auth?.user?.user_metadata?.name || auth?.user?.email || '' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
+  else if (ev.target.closest('#refreshStatusBtn')) { try { await loadProfileAndData(); render(); toast(profile?.status === 'approved' ? (lang === 'en' ? 'Approved!' : 'ፍቃድ ተሰጥቶዎታል!') : (lang === 'en' ? 'Still pending' : 'ገና በመጠባበቅ ላይ ነው')); } catch (e) { alert(e.message); } }
   else if (d.suspend) { try { await sbFetch(`/rest/v1/profiles?id=eq.${d.suspend}`, { method: 'PATCH', body: JSON.stringify({ status: 'suspended' }) }); await loadProfileAndData(); render(); } catch (e) { alert(e.message); } }
   else if (d.tab) { tab = d.tab; activeChecklistEventId = ''; activePaymentsEventId = ''; editingItemId = ''; editingPayId = ''; editingRentInId = ''; editingRentOutId = ''; pendingPhoto = ''; render(); }
   else if (d.rentMode) { rentMode = d.rentMode; editingRentInId = ''; editingRentOutId = ''; render(); }
