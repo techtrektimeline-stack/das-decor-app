@@ -3,6 +3,10 @@
   "appName": "Das Decor",
   "webDir": "www",
   "bundledWebRuntime": false,
+  "server": {
+    "url": "https://techtrektimeline-stack.github.io/das-decor-app/",
+    "cleartext": false
+  },
   "android": {
     "backgroundColor": "#0f4428"
   }
